@@ -1,5 +1,6 @@
-import { appRouter } from "@hornet/api/routers/index";
+import { appRouter } from "@hornet/api";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import { initLogger } from "evlog";
 import { evlog } from "evlog/express";
@@ -20,9 +21,13 @@ app.use(evlog({ drain: process.env.NODE_ENV === "production" ? undefined : creat
 app.use(
   cors({
     origin: ENV.CORS_ORIGIN,
+    credentials: true,
     methods: ["GET", "POST", "OPTIONS"],
   }),
 );
+
+app.use(express.json());
+app.use(cookieParser());
 
 app.use(
   "/trpc",
@@ -31,8 +36,6 @@ app.use(
     createContext,
   }),
 );
-
-app.use(express.json());
 
 app.get("/", (_req, res) => {
   res.status(200).send("OK");
