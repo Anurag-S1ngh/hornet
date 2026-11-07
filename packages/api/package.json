@@ -6,16 +6,21 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "env:generate": "varlock codegen"
   },
   "dependencies": {
     "@hornet/db": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
+    "argon2": "^0.45.2",
+    "drizzle-orm": "1.0.0-rc.5",
+    "jose": "^6.2.15",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@hornet/config": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "varlock": "catalog:"
   }
 }

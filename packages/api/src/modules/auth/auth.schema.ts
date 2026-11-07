@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+const emailSchema = z.email().trim().toLowerCase();
+const passwordSchema = z.string().min(8).max(128);
+
+export const signupInput = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+export const loginInput = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+});
+
+export const authUserOutput = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  name: z.string(),
+});
+
+export const authResultOutput = z.object({
+  user: authUserOutput,
+});
+
+export const logoutOutput = z.object({
+  success: z.literal(true),
+});
+
+export type SignupInput = z.infer<typeof signupInput>;
+export type LoginInput = z.infer<typeof loginInput>;

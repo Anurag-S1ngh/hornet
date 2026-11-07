@@ -36,8 +36,8 @@
     "db:studio": "turbo run db:studio -F @hornet/db --",
     "db:generate": "turbo run db:generate -F @hornet/db --",
     "db:migrate": "turbo run db:migrate -F @hornet/db --",
-    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/api/ && varlock codegen --path ./packages/db/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/api/ && varlock codegen --path ./packages/db/",
     "check": "oxlint && oxfmt --write",
     "prepare": "husky"
   },
