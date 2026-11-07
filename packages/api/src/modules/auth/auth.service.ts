@@ -1,9 +1,8 @@
 import { and, desc, eq, gt, lt, notInArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-
 import { sessionsTable, usersTable } from "@hornet/db/schema";
-
 import { clearSessionCookies, setAccessCookie, setSessionCookies } from "../../lib/cookies";
+import { isUniqueViolation } from "../../lib/db-errors";
 import { signAccessToken } from "../../lib/jwt";
 import { hashPassword, verifyPassword } from "../../lib/password";
 import {
@@ -24,15 +23,6 @@ function toAuthUser(user: AuthUser): AuthUser {
     email: user.email,
     name: user.name,
   };
-}
-
-function isUniqueViolation(error: unknown) {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
 }
 
 async function createRefreshSession(ctx: Context, userId: string, refreshToken: string) {
