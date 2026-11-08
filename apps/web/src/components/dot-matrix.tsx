@@ -151,6 +151,25 @@ export function DotMatrix({
           ),
         )}
       </g>
+      <g className="fill-foreground/30">
+        {Array.from({ length: rows }).flatMap((_, row) =>
+          heights.map((_, col) => {
+            const height = heightAt(col);
+            const top = rows - height;
+
+            return height > 0 && row >= top - 2 && row < top ? (
+              <rect
+                key={`cap-${col}-${row}`}
+                x={col + 0.16}
+                y={row + 0.16}
+                width={0.68}
+                height={0.68}
+                rx={0.16}
+              />
+            ) : null;
+          }),
+        )}
+      </g>
     </svg>
   );
 }
