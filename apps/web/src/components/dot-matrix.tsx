@@ -68,26 +68,49 @@ type DotFieldProps = {
 };
 
 export function DotField({
-  cols = 24,
-  rows = 8,
+  cols = 120,
+  rows = 44,
   seed = 11,
-  density = 0.28,
+  density = 0.14,
   className,
 }: DotFieldProps) {
   const rand = mulberry32(seed);
-  const cells = Array.from({ length: cols * rows }, () => rand() < density);
+  const dots: { key: string; x: number; y: number }[] = [];
 
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      if (rand() < density) {
+        dots.push({ key: `${col}-${row}`, x: col + 0.5, y: row + 0.5 });
+      }
+    }
+  }
+
+  return (
+    <svg
+      viewBox={`0 0 ${cols} ${rows}`}
+      preserveAspectRatio="xMidYMid slice"
+      className={cn("block h-full w-full", className)}
+      aria-hidden="true"
+    >
+      {dots.map((dot) => (
+        <circle key={dot.key} cx={dot.x} cy={dot.y} r={0.24} fill="currentColor" />
+      ))}
+    </svg>
+  );
+}
+
+export function DotSkyline({ heights, className }: { heights: number[]; className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cn("grid w-full", className)}
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      className={cn("flex h-full w-full items-end justify-between", className)}
     >
-      {cells.map((filled, index) => (
-        <span
-          key={index}
-          className={cn("aspect-square rounded-full", filled ? "bg-current" : "bg-transparent")}
-        />
+      {heights.map((height, col) => (
+        <div key={col} className="flex flex-col-reverse gap-[3px]">
+          {Array.from({ length: Math.max(0, height) }).map((_, row) => (
+            <span key={row} className="size-[3px] rounded-full bg-current" />
+          ))}
+        </div>
       ))}
     </div>
   );
