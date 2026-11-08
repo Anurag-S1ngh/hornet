@@ -1,4 +1,5 @@
 import { router } from "../init";
+import { agentsRouter } from "./agents";
 import { authRouter } from "./auth";
 import { datasetsRouter } from "./datasets";
 import { healthCheck } from "./health";
@@ -11,6 +12,7 @@ export const appRouter = router({
   workspaces: workspacesRouter,
   projects: projectsRouter,
   datasets: datasetsRouter,
+  agents: agentsRouter,
 });
 
 export type AppRouter = typeof appRouter;
