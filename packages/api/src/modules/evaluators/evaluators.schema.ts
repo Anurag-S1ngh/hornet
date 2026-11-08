@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+const nameSchema = z.string().trim().min(2).max(80);
+
+export const evaluatorKindSchema = z.enum(["exact_match", "contains", "json_schema", "llm_judge"]);
+
+export const createEvaluatorInput = z.object({
+  projectId: z.uuid(),
+  name: nameSchema,
+});
+
+export const updateEvaluatorInput = z.object({
+  id: z.uuid(),
+  name: nameSchema.optional(),
+});
+
+export const evaluatorIdInput = z.object({ id: z.uuid() });
+export const projectEvaluatorsInput = z.object({ projectId: z.uuid() });
+
+export const createEvaluatorVersionInput = z.object({
+  evaluatorId: z.uuid(),
+  kind: evaluatorKindSchema,
+  config: z.record(z.string(), z.unknown()),
+});
+
+export const evaluatorVersionsInput = z.object({ evaluatorId: z.uuid() });
+
+export const evaluatorOutput = z.object({
+  id: z.uuid(),
+  projectId: z.uuid(),
+  name: z.string(),
+  createdAt: z.iso.datetime(),
+});
+
+export const evaluatorListOutput = z.array(evaluatorOutput);
+
+export const evaluatorVersionOutput = z.object({
+  id: z.uuid(),
+  evaluatorId: z.uuid(),
+  version: z.number().int(),
+  kind: evaluatorKindSchema,
+  config: z.record(z.string(), z.unknown()),
+  createdAt: z.iso.datetime(),
+});
+
+export const evaluatorVersionListOutput = z.array(evaluatorVersionOutput);
+
+export type CreateEvaluatorInput = z.infer<typeof createEvaluatorInput>;
+export type UpdateEvaluatorInput = z.infer<typeof updateEvaluatorInput>;
+export type CreateEvaluatorVersionInput = z.infer<typeof createEvaluatorVersionInput>;
