@@ -26,50 +26,36 @@ type DotChartProps = {
   values: number[];
   rows?: number;
   tone?: DotTone;
-  seed?: number;
   className?: string;
   label?: string;
 };
 
-export function DotChart({
-  values,
-  rows = 14,
-  tone = "blue",
-  seed = 7,
-  className,
-  label,
-}: DotChartProps) {
-  const cols = Math.max(values.length, 1);
+export function DotChart({ values, rows = 8, tone = "blue", className, label }: DotChartProps) {
   const max = Math.max(...values, 1);
-  const rand = mulberry32(seed);
-  const dots: { key: string; x: number; y: number; r: number }[] = [];
-
-  values.forEach((value, col) => {
-    const height = Math.max(1, Math.round((value / max) * rows));
-
-    for (let row = rows - height; row < rows; row += 1) {
-      dots.push({
-        key: `${col}-${row}`,
-        x: col + 0.5,
-        y: row + 0.5,
-        r: 0.18 + rand() * 0.2,
-      });
-    }
-  });
 
   return (
-    <svg
-      viewBox={`0 0 ${cols} ${rows}`}
-      preserveAspectRatio="none"
-      className={cn("block h-full w-full", toneClass[tone], className)}
+    <div
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
+      className={cn(
+        "flex h-full w-full items-end justify-between gap-1",
+        toneClass[tone],
+        className,
+      )}
     >
-      {dots.map((dot) => (
-        <circle key={dot.key} cx={dot.x} cy={dot.y} r={dot.r} fill="currentColor" />
-      ))}
-    </svg>
+      {values.map((value, col) => {
+        const height = Math.max(1, Math.round((value / max) * rows));
+
+        return (
+          <div key={col} className="flex flex-col-reverse gap-0.5">
+            {Array.from({ length: height }).map((_, row) => (
+              <span key={row} className="size-1 rounded-full bg-current" />
+            ))}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -82,34 +68,28 @@ type DotFieldProps = {
 };
 
 export function DotField({
-  cols = 80,
-  rows = 32,
+  cols = 24,
+  rows = 8,
   seed = 11,
-  density = 0.24,
+  density = 0.28,
   className,
 }: DotFieldProps) {
   const rand = mulberry32(seed);
-  const dots: { key: string; x: number; y: number }[] = [];
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      if (rand() < density) {
-        dots.push({ key: `${col}-${row}`, x: col + 0.5, y: row + 0.5 });
-      }
-    }
-  }
+  const cells = Array.from({ length: cols * rows }, () => rand() < density);
 
   return (
-    <svg
-      viewBox={`0 0 ${cols} ${rows}`}
-      preserveAspectRatio="xMidYMid slice"
-      className={cn("block h-full w-full", className)}
+    <div
       aria-hidden="true"
+      className={cn("grid w-full", className)}
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
-      {dots.map((dot) => (
-        <circle key={dot.key} cx={dot.x} cy={dot.y} r={0.22} fill="currentColor" />
+      {cells.map((filled, index) => (
+        <span
+          key={index}
+          className={cn("aspect-square rounded-full", filled ? "bg-current" : "bg-transparent")}
+        />
       ))}
-    </svg>
+    </div>
   );
 }
 
