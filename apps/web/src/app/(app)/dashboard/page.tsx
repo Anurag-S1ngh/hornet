@@ -4,7 +4,8 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { ArrowUpRight, Plus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -189,25 +190,36 @@ export default function DashboardPage() {
         ) : (
           <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
             {items.map((workspace) => (
-              <li key={workspace.id} className="flex items-center justify-between gap-6 px-2 py-5">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-3">
-                    <span className="truncate font-display text-xl tracking-tight">
-                      {workspace.name}
-                    </span>
-                    <span className="label-caps shrink-0 text-[0.625rem]">{workspace.role}</span>
+              <li key={workspace.id}>
+                <Link
+                  href={`/w/${workspace.id}`}
+                  className="group flex items-center justify-between gap-6 px-2 py-5 transition-colors hover:bg-accent/60"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-3">
+                      <span className="truncate font-display text-xl tracking-tight">
+                        {workspace.name}
+                      </span>
+                      <span className="label-caps shrink-0 text-[0.625rem]">{workspace.role}</span>
+                    </div>
+                    <p className="mt-1 truncate text-sm text-muted-foreground">
+                      {workspace.description ?? "No description"}
+                    </p>
                   </div>
-                  <p className="mt-1 truncate text-sm text-muted-foreground">
-                    {workspace.description ?? "No description"}
-                  </p>
-                </div>
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                  {new Date(workspace.createdAt).toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </span>
+                  <div className="flex shrink-0 items-center gap-6">
+                    <span className="hidden font-mono text-xs text-muted-foreground sm:block">
+                      {new Date(workspace.createdAt).toLocaleDateString(undefined, {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                    <ArrowUpRight
+                      className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>
