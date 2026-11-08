@@ -5,22 +5,15 @@ import { DotMatrix } from "@/components/dot-matrix";
 const MATRIX_COLS = 144;
 const MATRIX_ROWS = 90;
 
-function noise(n: number) {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
 function clampHeight(value: number) {
   return Math.max(3, Math.min(19, value));
 }
 
 function baseHeight(col: number) {
-  const base = 9 + Math.sin(col * 0.11) * 3 + Math.sin(col * 0.037 + 1.7) * 2.5;
-  const jitter = (noise(col) - 0.5) * 7;
-  const spike = noise(col * 3.7) > 0.9 ? 7 : 0;
-  const dip = noise(col * 5.3) < 0.15 ? 5 : 0;
+  const wave =
+    Math.sin(col * 0.16) * 4 + Math.sin(col * 0.055 + 1.2) * 3 + Math.sin(col * 0.31 + 0.4) * 1.2;
 
-  return clampHeight(Math.round(base + jitter + spike - dip));
+  return clampHeight(Math.round(10 + wave));
 }
 
 const barHeights: number[] = [];
@@ -30,7 +23,9 @@ for (let col = 0; col < MATRIX_COLS; col += 1) {
   const previous = barHeights[col - 1];
 
   if (previous !== undefined && height === previous) {
-    height = previous >= 19 ? previous - 1 : previous + 1;
+    const step = col % 2 === 0 ? 1 : -1;
+    const next = previous + step;
+    height = clampHeight(next === previous ? previous - step : next);
   }
 
   barHeights.push(height);

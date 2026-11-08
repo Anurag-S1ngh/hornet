@@ -153,13 +153,14 @@ export function DotMatrix({
           ),
         )}
       </g>
-      <g className="fill-foreground/14">
+      <g className="fill-foreground">
         {Array.from({ length: rows }).flatMap((_, row) =>
           heights.map((_, col) => {
             const height = heightAt(col);
             const top = rows - height;
+            const distance = top - row;
 
-            return height > 0 && row >= top - capRows && row < top ? (
+            return height > 0 && distance >= 1 && distance <= capRows ? (
               <rect
                 key={`cap-${col}-${row}`}
                 x={col + 0.16}
@@ -167,6 +168,7 @@ export function DotMatrix({
                 width={0.68}
                 height={0.68}
                 rx={0.16}
+                fillOpacity={0.24 - ((distance - 1) * 0.16) / capRows}
               />
             ) : null;
           }),
