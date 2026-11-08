@@ -1,7 +1,7 @@
 import { Button } from "@hornet/ui/components/button";
 import Link from "next/link";
 
-import { HeroWave } from "@/components/hero-wave";
+import { EvalSystem } from "@/components/eval-system";
 
 const features = [
   {
@@ -21,17 +21,8 @@ const features = [
 export default function Home() {
   return (
     <div className="min-h-svh bg-background">
-      <section className="relative isolate flex min-h-[88svh] flex-col overflow-hidden border-b border-foreground/10">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute inset-x-0 bottom-0 flex justify-center">
-            <div className="origin-bottom scale-[0.7] sm:scale-100">
-              <HeroWave className="shrink-0" />
-            </div>
-          </div>
-          <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background)_0%,var(--background)_30%,transparent_58%)]" />
-        </div>
-
-        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-7">
+      <section className="border-b border-foreground/10">
+        <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-7">
           <Link href="/" className="font-display text-xl tracking-tight">
             Hornet<span className="text-signal">.</span>
           </Link>
@@ -54,17 +45,17 @@ export default function Home() {
           </nav>
         </header>
 
-        <div className="relative z-10 flex flex-1 items-start justify-center">
-          <div className="mx-auto w-full max-w-3xl px-6 pt-14 pb-24 text-center sm:pt-16">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-6 pt-10 pb-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:pt-16 lg:pb-24">
+          <div>
             <p className="label-caps text-dot-blue">Agent evaluation platform</p>
-            <h1 className="mt-7 font-display text-5xl leading-[0.92] tracking-tight text-balance sm:text-7xl">
+            <h1 className="mt-6 font-display text-5xl leading-[0.92] tracking-tight text-balance sm:text-6xl lg:text-7xl">
               Know whether your agent actually got better.
             </h1>
-            <p className="mx-auto mt-8 max-w-lg text-base leading-relaxed text-muted-foreground">
+            <p className="mt-7 max-w-lg text-base leading-relaxed text-muted-foreground">
               Versioned datasets, configurable evaluators, and reproducible experiments for any
               agent — across models, frameworks, and providers.
             </p>
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-9 flex flex-wrap items-center gap-3">
               <Button
                 size="lg"
                 nativeButton={false}
@@ -84,6 +75,8 @@ export default function Home() {
               </Button>
             </div>
           </div>
+
+          <EvalSystem />
         </div>
       </section>
 
