@@ -103,11 +103,13 @@ export function DotMatrix({
   heights,
   rows = 14,
   cell = 12,
+  capRows = 4,
   className,
 }: {
   heights: number[];
   rows?: number;
   cell?: number;
+  capRows?: number;
   className?: string;
 }) {
   const cols = heights.length;
@@ -151,13 +153,13 @@ export function DotMatrix({
           ),
         )}
       </g>
-      <g className="fill-foreground/20">
+      <g className="fill-foreground/14">
         {Array.from({ length: rows }).flatMap((_, row) =>
           heights.map((_, col) => {
             const height = heightAt(col);
             const top = rows - height;
 
-            return height > 0 && row >= top - 2 && row < top ? (
+            return height > 0 && row >= top - capRows && row < top ? (
               <rect
                 key={`cap-${col}-${row}`}
                 x={col + 0.16}

@@ -6,9 +6,18 @@ const MATRIX_COLS = 144;
 const MATRIX_ROWS = 90;
 const BAR_PERIOD = 3;
 
+function noise(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 const groupHeights = Array.from({ length: Math.ceil(MATRIX_COLS / BAR_PERIOD) }, (_, bar) => {
-  const wave = Math.sin(bar * 0.52) * 3.4 + Math.sin(bar * 0.17 + 1.3) * 4.2;
-  return Math.max(4, Math.min(20, Math.round(12 + wave)));
+  const base = 9 + Math.sin(bar * 0.33) * 3 + Math.sin(bar * 0.09 + 2.1) * 2.5;
+  const jitter = (noise(bar) - 0.5) * 7;
+  const spike = noise(bar * 3.7) > 0.87 ? 8 : 0;
+  const dip = noise(bar * 5.3) < 0.13 ? 6 : 0;
+
+  return Math.max(3, Math.min(19, Math.round(base + jitter + spike - dip)));
 });
 
 const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
