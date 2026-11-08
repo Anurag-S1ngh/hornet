@@ -2,13 +2,18 @@ import Link from "next/link";
 
 import { DotMatrix } from "@/components/dot-matrix";
 
-const MATRIX_COLS = 128;
+const MATRIX_COLS = 144;
 const MATRIX_ROWS = 90;
+const BAR_PERIOD = 3;
 
 const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
-  const peak =
-    Math.sin(col * 0.31) * 2.2 + Math.sin(col * 0.11 + 1.7) * 2.6 + Math.sin(col * 0.71) * 1.1;
-  return Math.max(1, Math.round(4 + peak + ((col * 5) % 3) * 0.6));
+  if (col % BAR_PERIOD === BAR_PERIOD - 1) {
+    return 0;
+  }
+
+  const bar = Math.floor(col / BAR_PERIOD);
+  const wave = Math.sin(bar * 0.52) * 3.4 + Math.sin(bar * 0.17 + 1.3) * 4.2;
+  return Math.max(4, Math.min(20, Math.round(12 + wave)));
 });
 
 const features = [
@@ -32,9 +37,11 @@ export default function Home() {
       <section className="relative isolate flex min-h-[88svh] flex-col overflow-hidden border-b border-foreground/10">
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-x-0 bottom-0 flex justify-center">
-            <DotMatrix heights={barHeights} rows={MATRIX_ROWS} cell={12} className="shrink-0" />
+            <div className="origin-bottom scale-[0.7] sm:scale-100">
+              <DotMatrix heights={barHeights} rows={MATRIX_ROWS} cell={18} className="shrink-0" />
+            </div>
           </div>
-          <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background)_0%,var(--background)_38%,transparent_80%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background)_0%,var(--background)_30%,transparent_58%)]" />
         </div>
 
         <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-7">
@@ -57,8 +64,8 @@ export default function Home() {
           </nav>
         </header>
 
-        <div className="relative z-10 flex flex-1 items-center">
-          <div className="mx-auto w-full max-w-3xl px-6 pt-16 pb-32 text-center sm:py-24">
+        <div className="relative z-10 flex flex-1 items-start justify-center">
+          <div className="mx-auto w-full max-w-3xl px-6 pt-14 pb-24 text-center sm:pt-16">
             <p className="label-caps text-dot-blue">Agent evaluation platform</p>
             <h1 className="mt-7 font-display text-5xl leading-[0.92] tracking-tight text-balance sm:text-7xl">
               Know whether your agent actually got better.
