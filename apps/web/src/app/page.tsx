@@ -4,33 +4,37 @@ import { DotMatrix } from "@/components/dot-matrix";
 
 const MATRIX_COLS = 144;
 const MATRIX_ROWS = 90;
-const BAR_PERIOD = 3;
 
 function noise(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 }
 
-const groupHeights = Array.from({ length: Math.ceil(MATRIX_COLS / BAR_PERIOD) }, (_, bar) => {
-  const base = 9 + Math.sin(bar * 0.33) * 3 + Math.sin(bar * 0.09 + 2.1) * 2.5;
-  const jitter = (noise(bar) - 0.5) * 7;
-  const spike = noise(bar * 3.7) > 0.87 ? 8 : 0;
-  const dip = noise(bar * 5.3) < 0.13 ? 6 : 0;
+function clampHeight(value: number) {
+  return Math.max(3, Math.min(19, value));
+}
 
-  return Math.max(3, Math.min(19, Math.round(base + jitter + spike - dip)));
-});
+function baseHeight(col: number) {
+  const base = 9 + Math.sin(col * 0.11) * 3 + Math.sin(col * 0.037 + 1.7) * 2.5;
+  const jitter = (noise(col) - 0.5) * 7;
+  const spike = noise(col * 3.7) > 0.9 ? 7 : 0;
+  const dip = noise(col * 5.3) < 0.15 ? 5 : 0;
 
-const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
-  const bar = Math.floor(col / BAR_PERIOD);
-  const height = groupHeights[bar] ?? 0;
+  return clampHeight(Math.round(base + jitter + spike - dip));
+}
 
-  if (col % BAR_PERIOD < BAR_PERIOD - 1) {
-    return height;
+const barHeights: number[] = [];
+
+for (let col = 0; col < MATRIX_COLS; col += 1) {
+  let height = baseHeight(col);
+  const previous = barHeights[col - 1];
+
+  if (previous !== undefined && height === previous) {
+    height = previous >= 19 ? previous - 1 : previous + 1;
   }
 
-  const next = groupHeights[bar + 1] ?? height;
-  return Math.round((height + next) / 2);
-});
+  barHeights.push(height);
+}
 
 const features = [
   {
