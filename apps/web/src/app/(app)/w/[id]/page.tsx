@@ -4,7 +4,7 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -224,32 +224,40 @@ export default function WorkspacePage() {
         ) : (
           <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
             {items.map((project) => (
-              <li key={project.id} className="flex items-center justify-between gap-6 px-2 py-5">
-                <div className="min-w-0">
-                  <p className="truncate font-display text-xl tracking-tight">{project.name}</p>
-                  <p className="mt-1 truncate text-sm text-muted-foreground">
-                    {project.description ?? "No description"}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-4">
-                  <span className="hidden font-mono text-xs text-muted-foreground sm:block">
-                    {new Date(project.createdAt).toLocaleDateString(undefined, {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </span>
-                  {canWrite ? (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${project.name}`}
-                      onClick={() => handleDeleteProject(project.id)}
-                      disabled={deleteProject.isPending}
-                    >
-                      <Trash2 />
-                    </Button>
-                  ) : null}
+              <li key={project.id}>
+                <div className="group flex items-center justify-between gap-6 px-2 py-5 transition-colors hover:bg-accent/60">
+                  <Link href={`/p/${project.id}`} className="min-w-0 flex-1">
+                    <p className="truncate font-display text-xl tracking-tight">{project.name}</p>
+                    <p className="mt-1 truncate text-sm text-muted-foreground">
+                      {project.description ?? "No description"}
+                    </p>
+                  </Link>
+                  <div className="flex shrink-0 items-center gap-4">
+                    <span className="hidden font-mono text-xs text-muted-foreground sm:block">
+                      {new Date(project.createdAt).toLocaleDateString(undefined, {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </span>
+                    <Link href={`/p/${project.id}`} aria-label={`Open ${project.name}`}>
+                      <ArrowUpRight
+                        className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                        aria-hidden
+                      />
+                    </Link>
+                    {canWrite ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Delete ${project.name}`}
+                        onClick={() => handleDeleteProject(project.id)}
+                        disabled={deleteProject.isPending}
+                      >
+                        <Trash2 />
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </li>
             ))}
