@@ -29,16 +29,19 @@ const features = [
 export default function Home() {
   return (
     <div className="min-h-svh bg-background">
-      <section className="relative isolate flex min-h-svh flex-col overflow-hidden border-b border-foreground/10">
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
-          <DotMatrix heights={barHeights} rows={MATRIX_ROWS} cell={12} className="shrink-0" />
+      <section className="relative isolate flex min-h-[88svh] flex-col overflow-hidden border-b border-foreground/10">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute inset-x-0 bottom-0 flex justify-center">
+            <DotMatrix heights={barHeights} rows={MATRIX_ROWS} cell={12} className="shrink-0" />
+          </div>
+          <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background)_0%,var(--background)_38%,transparent_80%)]" />
         </div>
 
-        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-7">
           <Link href="/" className="font-display text-xl tracking-tight">
             Hornet<span className="text-signal">.</span>
           </Link>
-          <nav className="flex items-center gap-4">
+          <nav className="flex items-center gap-5">
             <Link
               href="/login"
               className="label-caps text-muted-foreground transition-opacity hover:opacity-60"
@@ -55,25 +58,25 @@ export default function Home() {
         </header>
 
         <div className="relative z-10 flex flex-1 items-center">
-          <div className="mx-auto w-full max-w-3xl px-6 py-24 text-center">
+          <div className="mx-auto w-full max-w-3xl px-6 pt-16 pb-32 text-center sm:py-24">
             <p className="label-caps text-dot-blue">Agent evaluation platform</p>
-            <h1 className="mt-6 font-display text-5xl leading-[0.9] tracking-tight text-balance sm:text-7xl">
+            <h1 className="mt-7 font-display text-5xl leading-[0.92] tracking-tight text-balance sm:text-7xl">
               Know whether your agent actually got better.
             </h1>
-            <p className="mx-auto mt-8 max-w-md text-base leading-relaxed text-muted-foreground">
+            <p className="mx-auto mt-8 max-w-lg text-base leading-relaxed text-muted-foreground">
               Versioned datasets, configurable evaluators, and reproducible experiments for any
               agent — across models, frameworks, and providers.
             </p>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/signup"
-                className="inline-flex h-10 items-center bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-80"
+                className="inline-flex h-11 items-center bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-80"
               >
                 Start evaluating
               </Link>
               <Link
                 href="/login"
-                className="inline-flex h-10 items-center border border-foreground/20 bg-background/60 px-5 text-sm font-medium backdrop-blur-sm transition-colors hover:bg-accent"
+                className="inline-flex h-11 items-center border border-foreground/25 px-6 text-sm font-medium text-foreground transition-colors hover:bg-accent"
               >
                 Sign in
               </Link>

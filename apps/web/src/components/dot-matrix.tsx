@@ -130,7 +130,7 @@ export function DotMatrix({
             width={0.68}
             height={0.68}
             rx={0.16}
-            className="fill-foreground/15"
+            className="fill-foreground/6"
           />
         </pattern>
       </defs>
