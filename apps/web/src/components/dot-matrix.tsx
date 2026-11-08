@@ -102,10 +102,12 @@ export function DotField({
 export function DotMatrix({
   heights,
   rows = 14,
+  cell = 12,
   className,
 }: {
   heights: number[];
   rows?: number;
+  cell?: number;
   className?: string;
 }) {
   const cols = heights.length;
@@ -113,25 +115,26 @@ export function DotMatrix({
 
   return (
     <svg
+      width={cols * cell}
+      height={rows * cell}
       viewBox={`0 0 ${cols} ${rows}`}
-      preserveAspectRatio="xMidYMid slice"
-      className={cn("block h-full w-full", className)}
+      preserveAspectRatio="xMidYMid meet"
+      className={cn("block", className)}
       aria-hidden="true"
     >
-      <g className="fill-foreground/10">
-        {Array.from({ length: rows }).flatMap((_, row) =>
-          heights.map((_, col) => (
-            <rect
-              key={`dim-${col}-${row}`}
-              x={col + 0.16}
-              y={row + 0.16}
-              width={0.68}
-              height={0.68}
-              rx={0.16}
-            />
-          )),
-        )}
-      </g>
+      <defs>
+        <pattern id="hornet-dot-grid" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect
+            x={0.16}
+            y={0.16}
+            width={0.68}
+            height={0.68}
+            rx={0.16}
+            className="fill-foreground/15"
+          />
+        </pattern>
+      </defs>
+      <rect width={cols} height={rows} fill="url(#hornet-dot-grid)" />
       <g className="fill-dot-blue">
         {Array.from({ length: rows }).flatMap((_, row) =>
           heights.map((_, col) =>

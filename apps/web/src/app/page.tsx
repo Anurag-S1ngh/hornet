@@ -3,7 +3,7 @@ import Link from "next/link";
 import { DotMatrix } from "@/components/dot-matrix";
 
 const MATRIX_COLS = 128;
-const MATRIX_ROWS = 14;
+const MATRIX_ROWS = 90;
 
 const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
   const peak =
@@ -29,53 +29,57 @@ const features = [
 export default function Home() {
   return (
     <div className="min-h-svh bg-background">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="font-display text-xl tracking-tight">
-          Hornet<span className="text-signal">.</span>
-        </Link>
-        <nav className="flex items-center gap-4">
-          <Link
-            href="/login"
-            className="label-caps text-muted-foreground transition-opacity hover:opacity-60"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/signup"
-            className="label-caps bg-foreground px-4 py-2.5 text-background transition-opacity hover:opacity-80"
-          >
-            Get started
-          </Link>
-        </nav>
-      </header>
-
-      <section className="mx-auto max-w-3xl px-6 pb-20 pt-14 text-center sm:pt-24">
-        <p className="label-caps text-dot-blue">Agent evaluation platform</p>
-        <h1 className="mt-6 font-display text-5xl leading-[0.9] tracking-tight text-balance sm:text-7xl">
-          Know whether your agent actually got better.
-        </h1>
-        <p className="mx-auto mt-8 max-w-md text-base leading-relaxed text-muted-foreground">
-          Versioned datasets, configurable evaluators, and reproducible experiments for any agent —
-          across models, frameworks, and providers.
-        </p>
-        <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-          <Link
-            href="/signup"
-            className="inline-flex h-10 items-center bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-80"
-          >
-            Start evaluating
-          </Link>
-          <Link
-            href="/login"
-            className="inline-flex h-10 items-center border border-foreground/20 px-5 text-sm font-medium transition-colors hover:bg-accent"
-          >
-            Sign in
-          </Link>
+      <section className="relative isolate flex min-h-svh flex-col overflow-hidden border-b border-foreground/10">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
+          <DotMatrix heights={barHeights} rows={MATRIX_ROWS} cell={12} className="shrink-0" />
         </div>
-      </section>
 
-      <section className="border-y border-foreground/10 bg-foreground/[0.02]">
-        <DotMatrix heights={barHeights} rows={MATRIX_ROWS} className="h-24 sm:h-44" />
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
+          <Link href="/" className="font-display text-xl tracking-tight">
+            Hornet<span className="text-signal">.</span>
+          </Link>
+          <nav className="flex items-center gap-4">
+            <Link
+              href="/login"
+              className="label-caps text-muted-foreground transition-opacity hover:opacity-60"
+            >
+              Log in
+            </Link>
+            <Link
+              href="/signup"
+              className="label-caps bg-foreground px-4 py-2.5 text-background transition-opacity hover:opacity-80"
+            >
+              Get started
+            </Link>
+          </nav>
+        </header>
+
+        <div className="relative z-10 flex flex-1 items-center">
+          <div className="mx-auto w-full max-w-3xl px-6 py-24 text-center">
+            <p className="label-caps text-dot-blue">Agent evaluation platform</p>
+            <h1 className="mt-6 font-display text-5xl leading-[0.9] tracking-tight text-balance sm:text-7xl">
+              Know whether your agent actually got better.
+            </h1>
+            <p className="mx-auto mt-8 max-w-md text-base leading-relaxed text-muted-foreground">
+              Versioned datasets, configurable evaluators, and reproducible experiments for any
+              agent — across models, frameworks, and providers.
+            </p>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/signup"
+                className="inline-flex h-10 items-center bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-80"
+              >
+                Start evaluating
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex h-10 items-center border border-foreground/20 bg-background/60 px-5 text-sm font-medium backdrop-blur-sm transition-colors hover:bg-accent"
+              >
+                Sign in
+              </Link>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-6 py-20">
