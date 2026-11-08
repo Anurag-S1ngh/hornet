@@ -99,51 +99,55 @@ export function DotField({
   );
 }
 
-export function DotSkyline({ heights, className }: { heights: number[]; className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn("flex h-full w-full items-end justify-between", className)}
-    >
-      {heights.map((height, col) => (
-        <div key={col} className="flex flex-col-reverse gap-[3px]">
-          {Array.from({ length: Math.max(0, height) }).map((_, row) => (
-            <span key={row} className="size-[3px] rounded-full bg-current" />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-type DotGlyphProps = {
-  build: (col: number, row: number) => boolean;
-  cols: number;
-  rows: number;
+export function DotMatrix({
+  heights,
+  rows = 14,
+  className,
+}: {
+  heights: number[];
+  rows?: number;
   className?: string;
-};
-
-export function DotGlyph({ build, cols, rows, className }: DotGlyphProps) {
-  const dots: { key: string; x: number; y: number }[] = [];
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      if (build(col, row)) {
-        dots.push({ key: `${col}-${row}`, x: col + 0.5, y: row + 0.5 });
-      }
-    }
-  }
+}) {
+  const cols = heights.length;
+  const heightAt = (col: number) => Math.max(0, Math.min(rows, heights[col] ?? 0));
 
   return (
     <svg
       viewBox={`0 0 ${cols} ${rows}`}
-      preserveAspectRatio="xMidYMid meet"
-      className={cn("block", className)}
+      preserveAspectRatio="xMidYMid slice"
+      className={cn("block h-full w-full", className)}
       aria-hidden="true"
     >
-      {dots.map((dot) => (
-        <circle key={dot.key} cx={dot.x} cy={dot.y} r={0.34} fill="currentColor" />
-      ))}
+      <g className="fill-foreground/10">
+        {Array.from({ length: rows }).flatMap((_, row) =>
+          heights.map((_, col) => (
+            <rect
+              key={`dim-${col}-${row}`}
+              x={col + 0.16}
+              y={row + 0.16}
+              width={0.68}
+              height={0.68}
+              rx={0.16}
+            />
+          )),
+        )}
+      </g>
+      <g className="fill-dot-blue">
+        {Array.from({ length: rows }).flatMap((_, row) =>
+          heights.map((_, col) =>
+            row >= rows - heightAt(col) ? (
+              <rect
+                key={`lit-${col}-${row}`}
+                x={col + 0.16}
+                y={row + 0.16}
+                width={0.68}
+                height={0.68}
+                rx={0.16}
+              />
+            ) : null,
+          ),
+        )}
+      </g>
     </svg>
   );
 }

@@ -1,12 +1,14 @@
 import Link from "next/link";
 
-import { DotField, DotSkyline } from "@/components/dot-matrix";
+import { DotMatrix } from "@/components/dot-matrix";
 
-const SKYLINE_COLS = 120;
+const MATRIX_COLS = 128;
+const MATRIX_ROWS = 14;
 
-const skylineHeights = Array.from({ length: SKYLINE_COLS }, (_, col) => {
-  const wave = Math.sin(col * 0.5) * 2 + Math.sin(col * 0.17) * 2;
-  return Math.max(1, Math.round(3 + ((col * 7) % 6) + wave));
+const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
+  const peak =
+    Math.sin(col * 0.31) * 2.2 + Math.sin(col * 0.11 + 1.7) * 2.6 + Math.sin(col * 0.71) * 1.1;
+  return Math.max(1, Math.round(4 + peak + ((col * 5) % 3) * 0.6));
 });
 
 const features = [
@@ -27,59 +29,53 @@ const features = [
 export default function Home() {
   return (
     <div className="min-h-svh bg-background">
-      <section className="relative isolate overflow-hidden bg-hero text-hero-foreground">
-        <div className="pointer-events-none absolute inset-0 text-white/10">
-          <DotField cols={96} rows={26} density={0.22} seed={23} />
-        </div>
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <Link href="/" className="font-display text-xl tracking-tight">
+          Hornet<span className="text-signal">.</span>
+        </Link>
+        <nav className="flex items-center gap-4">
+          <Link
+            href="/login"
+            className="label-caps text-muted-foreground transition-opacity hover:opacity-60"
+          >
+            Log in
+          </Link>
+          <Link
+            href="/signup"
+            className="label-caps bg-foreground px-4 py-2.5 text-background transition-opacity hover:opacity-80"
+          >
+            Get started
+          </Link>
+        </nav>
+      </header>
 
-        <div className="relative mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-          <span className="font-display text-xl tracking-tight">
-            Hornet<span className="text-white/60">.</span>
-          </span>
-          <nav className="flex items-center gap-4">
-            <Link
-              href="/login"
-              className="label-caps text-white/80 transition-opacity hover:opacity-60"
-            >
-              Log in
-            </Link>
-            <Link
-              href="/signup"
-              className="label-caps bg-white px-4 py-2.5 text-hero transition-opacity hover:opacity-80"
-            >
-              Get started
-            </Link>
-          </nav>
+      <section className="mx-auto max-w-3xl px-6 pb-20 pt-14 text-center sm:pt-24">
+        <p className="label-caps text-dot-blue">Agent evaluation platform</p>
+        <h1 className="mt-6 font-display text-5xl leading-[0.9] tracking-tight text-balance sm:text-7xl">
+          Know whether your agent actually got better.
+        </h1>
+        <p className="mx-auto mt-8 max-w-md text-base leading-relaxed text-muted-foreground">
+          Versioned datasets, configurable evaluators, and reproducible experiments for any agent —
+          across models, frameworks, and providers.
+        </p>
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/signup"
+            className="inline-flex h-10 items-center bg-foreground px-5 text-sm font-medium text-background transition-opacity hover:opacity-80"
+          >
+            Start evaluating
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex h-10 items-center border border-foreground/20 px-5 text-sm font-medium transition-colors hover:bg-accent"
+          >
+            Sign in
+          </Link>
         </div>
+      </section>
 
-        <div className="relative mx-auto max-w-3xl px-6 pb-16 pt-24 text-center sm:pt-32">
-          <p className="label-caps text-white/60">Agent evaluation platform</p>
-          <h1 className="mt-6 font-display text-5xl leading-[0.9] tracking-tight text-balance sm:text-7xl">
-            Know whether your agent actually got better.
-          </h1>
-          <p className="mx-auto mt-8 max-w-md text-base leading-relaxed text-white/70">
-            Versioned datasets, configurable evaluators, and reproducible experiments for any agent
-            — across models, frameworks, and providers.
-          </p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/signup"
-              className="inline-flex h-10 items-center bg-white px-5 text-sm font-medium text-hero transition-opacity hover:opacity-90"
-            >
-              Start evaluating
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex h-10 items-center border border-white/25 bg-black/20 px-5 text-sm font-medium text-white transition-colors hover:bg-black/35"
-            >
-              Sign in
-            </Link>
-          </div>
-        </div>
-
-        <div className="pointer-events-none relative h-20 overflow-hidden text-white/25 sm:h-24">
-          <DotSkyline heights={skylineHeights} className="h-full w-full" />
-        </div>
+      <section className="border-y border-foreground/10 bg-foreground/[0.02]">
+        <DotMatrix heights={barHeights} rows={MATRIX_ROWS} className="h-24 sm:h-44" />
       </section>
 
       <section className="mx-auto max-w-6xl px-6 py-20">
