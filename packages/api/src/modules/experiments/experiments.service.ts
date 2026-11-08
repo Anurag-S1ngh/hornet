@@ -1,0 +1,326 @@
+import { TRPCError } from "@trpc/server";
+import { asc, desc, eq } from "drizzle-orm";
+import {
+  agentsTable,
+  agentVersionsTable,
+  datasetsTable,
+  datasetVersionsTable,
+  experimentEvaluatorsTable,
+  experimentsTable,
+  evaluatorsTable,
+  evaluatorVersionsTable,
+} from "@hornet/db/schema";
+import { isUniqueViolation } from "../../lib/db-errors";
+import { requireProjectRole } from "../../lib/project-access";
+import type { Context } from "../../trpc/context";
+import type {
+  CreateExperimentInput,
+  ExperimentEvaluatorInput,
+  UpdateExperimentInput,
+} from "./experiments.schema";
+
+const experimentColumns = {
+  id: experimentsTable.id,
+  projectId: experimentsTable.projectId,
+  name: experimentsTable.name,
+  status: experimentsTable.status,
+  datasetVersionId: experimentsTable.datasetVersionId,
+  agentVersionId: experimentsTable.agentVersionId,
+  concurrencyLimit: experimentsTable.concurrencyLimit,
+  timeoutMs: experimentsTable.timeoutMs,
+  maxRetries: experimentsTable.maxRetries,
+  startedAt: experimentsTable.startedAt,
+  completedAt: experimentsTable.completedAt,
+  createdAt: experimentsTable.createdAt,
+  updatedAt: experimentsTable.updatedAt,
+};
+
+const evaluatorColumns = {
+  id: experimentEvaluatorsTable.id,
+  evaluatorVersionId: experimentEvaluatorsTable.evaluatorVersionId,
+  position: experimentEvaluatorsTable.position,
+  threshold: experimentEvaluatorsTable.threshold,
+};
+
+type ExperimentRow = {
+  startedAt: Date | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+function toDate(value: Date | null) {
+  return value ? value.toISOString() : null;
+}
+
+function toExperimentOutput<T extends ExperimentRow>(experiment: T) {
+  return {
+    ...experiment,
+    startedAt: toDate(experiment.startedAt),
+    completedAt: toDate(experiment.completedAt),
+    createdAt: experiment.createdAt.toISOString(),
+    updatedAt: experiment.updatedAt.toISOString(),
+  };
+}
+
+async function datasetVersionProjectId(ctx: Context, datasetVersionId: string) {
+  const [row] = await ctx.db
+    .select({ projectId: datasetsTable.projectId })
+    .from(datasetVersionsTable)
+    .innerJoin(datasetsTable, eq(datasetsTable.id, datasetVersionsTable.datasetId))
+    .where(eq(datasetVersionsTable.id, datasetVersionId))
+    .limit(1);
+
+  if (!row) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Dataset version not found" });
+  }
+
+  return row.projectId;
+}
+
+async function agentVersionProjectId(ctx: Context, agentVersionId: string) {
+  const [row] = await ctx.db
+    .select({ projectId: agentsTable.projectId })
+    .from(agentVersionsTable)
+    .innerJoin(agentsTable, eq(agentsTable.id, agentVersionsTable.agentId))
+    .where(eq(agentVersionsTable.id, agentVersionId))
+    .limit(1);
+
+  if (!row) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Agent version not found" });
+  }
+
+  return row.projectId;
+}
+
+async function evaluatorVersionProjectId(ctx: Context, evaluatorVersionId: string) {
+  const [row] = await ctx.db
+    .select({ projectId: evaluatorsTable.projectId })
+    .from(evaluatorVersionsTable)
+    .innerJoin(evaluatorsTable, eq(evaluatorsTable.id, evaluatorVersionsTable.evaluatorId))
+    .where(eq(evaluatorVersionsTable.id, evaluatorVersionId))
+    .limit(1);
+
+  if (!row) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Evaluator version not found" });
+  }
+
+  return row.projectId;
+}
+
+async function assertSameProject(
+  ctx: Context,
+  projectId: string,
+  datasetVersionId: string,
+  agentVersionId: string,
+  evaluators: ExperimentEvaluatorInput[],
+) {
+  const resolved = await Promise.all([
+    datasetVersionProjectId(ctx, datasetVersionId),
+    agentVersionProjectId(ctx, agentVersionId),
+    ...evaluators.map((item) => evaluatorVersionProjectId(ctx, item.evaluatorVersionId)),
+  ]);
+
+  if (resolved.some((rowProjectId) => rowProjectId !== projectId)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Dataset, agent, and evaluator versions must belong to the experiment project",
+    });
+  }
+}
+
+function evaluatorValues(experimentId: string, evaluators: ExperimentEvaluatorInput[]) {
+  return evaluators.map((item, index) => ({
+    experimentId,
+    evaluatorVersionId: item.evaluatorVersionId,
+    position: item.position ?? index,
+    threshold: item.threshold,
+  }));
+}
+
+async function findExperiment(ctx: Context, experimentId: string) {
+  const [experiment] = await ctx.db
+    .select(experimentColumns)
+    .from(experimentsTable)
+    .where(eq(experimentsTable.id, experimentId))
+    .limit(1);
+
+  if (!experiment) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
+  }
+
+  return experiment;
+}
+
+async function readEvaluators(ctx: Context, experimentId: string) {
+  return ctx.db
+    .select(evaluatorColumns)
+    .from(experimentEvaluatorsTable)
+    .where(eq(experimentEvaluatorsTable.experimentId, experimentId))
+    .orderBy(asc(experimentEvaluatorsTable.position));
+}
+
+function evaluatorConflict() {
+  return new TRPCError({
+    code: "CONFLICT",
+    message: "Evaluators must have unique versions and positions",
+  });
+}
+
+export async function createExperiment(ctx: Context, userId: string, input: CreateExperimentInput) {
+  await requireProjectRole(ctx, userId, input.projectId, ["owner", "admin"]);
+  await assertSameProject(
+    ctx,
+    input.projectId,
+    input.datasetVersionId,
+    input.agentVersionId,
+    input.evaluators,
+  );
+
+  try {
+    const experiment = await ctx.db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(experimentsTable)
+        .values({
+          projectId: input.projectId,
+          name: input.name,
+          datasetVersionId: input.datasetVersionId,
+          agentVersionId: input.agentVersionId,
+          concurrencyLimit: input.concurrencyLimit,
+          timeoutMs: input.timeoutMs,
+          maxRetries: input.maxRetries,
+          createdBy: userId,
+        })
+        .returning(experimentColumns);
+
+      if (!created) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to create experiment",
+        });
+      }
+
+      if (input.evaluators.length > 0) {
+        await tx
+          .insert(experimentEvaluatorsTable)
+          .values(evaluatorValues(created.id, input.evaluators));
+      }
+
+      return created;
+    });
+
+    return toExperimentOutput(experiment);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw evaluatorConflict();
+    }
+
+    throw error;
+  }
+}
+
+export async function listExperiments(ctx: Context, userId: string, projectId: string) {
+  await requireProjectRole(ctx, userId, projectId);
+
+  const experiments = await ctx.db
+    .select(experimentColumns)
+    .from(experimentsTable)
+    .where(eq(experimentsTable.projectId, projectId))
+    .orderBy(desc(experimentsTable.createdAt));
+
+  return experiments.map(toExperimentOutput);
+}
+
+export async function getExperiment(ctx: Context, userId: string, experimentId: string) {
+  const experiment = await findExperiment(ctx, experimentId);
+  await requireProjectRole(ctx, userId, experiment.projectId);
+
+  const evaluators = await readEvaluators(ctx, experimentId);
+
+  return { ...toExperimentOutput(experiment), evaluators };
+}
+
+export async function updateExperiment(ctx: Context, userId: string, input: UpdateExperimentInput) {
+  const experiment = await findExperiment(ctx, input.id);
+  await requireProjectRole(ctx, userId, experiment.projectId, ["owner", "admin"]);
+
+  const values: {
+    name?: string;
+    concurrencyLimit?: number;
+    timeoutMs?: number;
+    maxRetries?: number;
+  } = {};
+  if (input.name !== undefined) {
+    values.name = input.name;
+  }
+  if (input.concurrencyLimit !== undefined) {
+    values.concurrencyLimit = input.concurrencyLimit;
+  }
+  if (input.timeoutMs !== undefined) {
+    values.timeoutMs = input.timeoutMs;
+  }
+  if (input.maxRetries !== undefined) {
+    values.maxRetries = input.maxRetries;
+  }
+
+  try {
+    const updated = await ctx.db.transaction(async (tx) => {
+      const [row] = Object.keys(values).length
+        ? await tx
+            .update(experimentsTable)
+            .set(values)
+            .where(eq(experimentsTable.id, input.id))
+            .returning(experimentColumns)
+        : await tx
+            .select(experimentColumns)
+            .from(experimentsTable)
+            .where(eq(experimentsTable.id, input.id))
+            .limit(1);
+
+      if (!row) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
+      }
+
+      if (input.evaluators !== undefined) {
+        if (input.evaluators.length > 0) {
+          await assertSameProject(
+            ctx,
+            row.projectId,
+            row.datasetVersionId,
+            row.agentVersionId,
+            input.evaluators,
+          );
+        }
+
+        await tx
+          .delete(experimentEvaluatorsTable)
+          .where(eq(experimentEvaluatorsTable.experimentId, input.id));
+
+        if (input.evaluators.length > 0) {
+          await tx
+            .insert(experimentEvaluatorsTable)
+            .values(evaluatorValues(input.id, input.evaluators));
+        }
+      }
+
+      return row;
+    });
+
+    return toExperimentOutput(updated);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw evaluatorConflict();
+    }
+
+    throw error;
+  }
+}
+
+export async function deleteExperiment(ctx: Context, userId: string, experimentId: string) {
+  const experiment = await findExperiment(ctx, experimentId);
+  await requireProjectRole(ctx, userId, experiment.projectId, ["owner", "admin"]);
+
+  await ctx.db.delete(experimentsTable).where(eq(experimentsTable.id, experimentId));
+
+  return { success: true as const };
+}
