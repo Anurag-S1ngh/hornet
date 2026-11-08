@@ -151,7 +151,7 @@ export function DotMatrix({
           ),
         )}
       </g>
-      <g className="fill-foreground/30">
+      <g className="fill-foreground/20">
         {Array.from({ length: rows }).flatMap((_, row) =>
           heights.map((_, col) => {
             const height = heightAt(col);

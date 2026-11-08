@@ -6,14 +6,21 @@ const MATRIX_COLS = 144;
 const MATRIX_ROWS = 90;
 const BAR_PERIOD = 3;
 
-const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
-  if (col % BAR_PERIOD === BAR_PERIOD - 1) {
-    return 0;
-  }
-
-  const bar = Math.floor(col / BAR_PERIOD);
+const groupHeights = Array.from({ length: Math.ceil(MATRIX_COLS / BAR_PERIOD) }, (_, bar) => {
   const wave = Math.sin(bar * 0.52) * 3.4 + Math.sin(bar * 0.17 + 1.3) * 4.2;
   return Math.max(4, Math.min(20, Math.round(12 + wave)));
+});
+
+const barHeights = Array.from({ length: MATRIX_COLS }, (_, col) => {
+  const bar = Math.floor(col / BAR_PERIOD);
+  const height = groupHeights[bar] ?? 0;
+
+  if (col % BAR_PERIOD < BAR_PERIOD - 1) {
+    return height;
+  }
+
+  const next = groupHeights[bar + 1] ?? height;
+  return Math.round((height + next) / 2);
 });
 
 const features = [
