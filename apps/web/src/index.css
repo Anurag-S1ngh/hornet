@@ -1,1 +1,104 @@
 @import "@hornet/ui/globals.css";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display:
+    var(--font-instrument-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+
+  --color-dot-red: oklch(0.6 0.21 22);
+  --color-dot-blue: oklch(0.64 0.17 248);
+  --color-dot-violet: oklch(0.62 0.22 300);
+  --color-dot-green: oklch(0.72 0.17 150);
+  --color-dot-amber: oklch(0.82 0.15 85);
+  --color-signal: oklch(0.55 0.24 265);
+}
+
+:root {
+  --background: oklch(0.968 0.006 85);
+  --foreground: oklch(0.17 0 0);
+  --card: oklch(0.99 0.003 85);
+  --card-foreground: oklch(0.17 0 0);
+  --popover: oklch(0.99 0.003 85);
+  --popover-foreground: oklch(0.17 0 0);
+  --primary: oklch(0.18 0 0);
+  --primary-foreground: oklch(0.98 0.003 85);
+  --secondary: oklch(0.93 0.006 85);
+  --secondary-foreground: oklch(0.2 0 0);
+  --muted: oklch(0.93 0.006 85);
+  --muted-foreground: oklch(0.44 0.006 85);
+  --accent: oklch(0.92 0.008 85);
+  --accent-foreground: oklch(0.2 0 0);
+  --destructive: oklch(0.55 0.21 25);
+  --border: oklch(0.86 0.005 85);
+  --input: oklch(0.86 0.005 85);
+  --ring: oklch(0.55 0.24 265);
+  --radius: 0.125rem;
+  --sidebar: oklch(0.94 0.006 85);
+  --sidebar-foreground: oklch(0.17 0 0);
+  --sidebar-primary: oklch(0.18 0 0);
+  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-accent: oklch(0.9 0.006 85);
+  --sidebar-accent-foreground: oklch(0.2 0 0);
+  --sidebar-border: oklch(0.85 0.005 85);
+  --sidebar-ring: oklch(0.55 0.24 265);
+}
+
+.dark {
+  --background: oklch(0.13 0 0);
+  --foreground: oklch(0.95 0 0);
+  --card: oklch(0.165 0 0);
+  --card-foreground: oklch(0.95 0 0);
+  --popover: oklch(0.165 0 0);
+  --popover-foreground: oklch(0.95 0 0);
+  --primary: oklch(0.94 0 0);
+  --primary-foreground: oklch(0.16 0 0);
+  --secondary: oklch(0.22 0 0);
+  --secondary-foreground: oklch(0.95 0 0);
+  --muted: oklch(0.2 0 0);
+  --muted-foreground: oklch(0.66 0 0);
+  --accent: oklch(0.24 0 0);
+  --accent-foreground: oklch(0.95 0 0);
+  --destructive: oklch(0.62 0.2 25);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.6 0.19 265);
+  --radius: 0.125rem;
+  --sidebar: oklch(0.105 0 0);
+  --sidebar-foreground: oklch(0.94 0 0);
+  --sidebar-primary: oklch(0.64 0.17 248);
+  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-accent: oklch(0.19 0 0);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.6 0.19 265);
+  --dot-red: oklch(0.62 0.21 22);
+  --dot-blue: oklch(0.66 0.17 248);
+  --dot-violet: oklch(0.64 0.22 300);
+  --dot-green: oklch(0.74 0.17 150);
+  --dot-amber: oklch(0.84 0.15 85);
+}
+
+@layer base {
+  body {
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--ring) 30%, transparent);
+  }
+}
+
+@utility hairline {
+  border-width: 1px;
+  border-color: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+@utility label-caps {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
