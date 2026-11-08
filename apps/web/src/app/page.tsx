@@ -1,35 +1,7 @@
+import { Button } from "@hornet/ui/components/button";
 import Link from "next/link";
 
-import { DotMatrix } from "@/components/dot-matrix";
-
-const MATRIX_COLS = 144;
-const MATRIX_ROWS = 90;
-
-function clampHeight(value: number) {
-  return Math.max(3, Math.min(19, value));
-}
-
-function baseHeight(col: number) {
-  const wave =
-    Math.sin(col * 0.16) * 4 + Math.sin(col * 0.055 + 1.2) * 3 + Math.sin(col * 0.31 + 0.4) * 1.2;
-
-  return clampHeight(Math.round(10 + wave));
-}
-
-const barHeights: number[] = [];
-
-for (let col = 0; col < MATRIX_COLS; col += 1) {
-  let height = baseHeight(col);
-  const previous = barHeights[col - 1];
-
-  if (previous !== undefined && height === previous) {
-    const step = col % 2 === 0 ? 1 : -1;
-    const next = previous + step;
-    height = clampHeight(next === previous ? previous - step : next);
-  }
-
-  barHeights.push(height);
-}
+import { HeroWave } from "@/components/hero-wave";
 
 const features = [
   {
@@ -53,7 +25,7 @@ export default function Home() {
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute inset-x-0 bottom-0 flex justify-center">
             <div className="origin-bottom scale-[0.7] sm:scale-100">
-              <DotMatrix heights={barHeights} rows={MATRIX_ROWS} cell={18} className="shrink-0" />
+              <HeroWave className="shrink-0" />
             </div>
           </div>
           <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--background)_0%,var(--background)_30%,transparent_58%)]" />
@@ -63,19 +35,22 @@ export default function Home() {
           <Link href="/" className="font-display text-xl tracking-tight">
             Hornet<span className="text-signal">.</span>
           </Link>
-          <nav className="flex items-center gap-5">
-            <Link
-              href="/login"
-              className="label-caps text-muted-foreground transition-opacity hover:opacity-60"
+          <nav className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              nativeButton={false}
+              className="label-caps h-9 rounded-full px-4 text-muted-foreground"
+              render={<Link href="/login" />}
             >
               Log in
-            </Link>
-            <Link
-              href="/signup"
-              className="label-caps bg-foreground px-4 py-2.5 text-background transition-opacity hover:opacity-80"
+            </Button>
+            <Button
+              nativeButton={false}
+              className="label-caps h-9 rounded-full px-4"
+              render={<Link href="/signup" />}
             >
               Get started
-            </Link>
+            </Button>
           </nav>
         </header>
 
@@ -90,18 +65,23 @@ export default function Home() {
               agent — across models, frameworks, and providers.
             </p>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/signup"
-                className="inline-flex h-11 items-center bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-80"
+              <Button
+                size="lg"
+                nativeButton={false}
+                className="h-11 rounded-full px-6 text-sm"
+                render={<Link href="/signup" />}
               >
                 Start evaluating
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex h-11 items-center border border-foreground/25 px-6 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                nativeButton={false}
+                className="h-11 rounded-full px-6 text-sm"
+                render={<Link href="/login" />}
               >
                 Sign in
-              </Link>
+              </Button>
             </div>
           </div>
         </div>

@@ -168,7 +168,7 @@ export function DotMatrix({
                 width={0.68}
                 height={0.68}
                 rx={0.16}
-                fillOpacity={0.24 - ((distance - 1) * 0.16) / capRows}
+                fillOpacity={0.16 - ((distance - 1) * 0.12) / capRows}
               />
             ) : null;
           }),
