@@ -1,0 +1,180 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ab674979-c1ca-4317-9887-181e0d809b5a",
+  "prevIds": ["510b342f-2de3-4bf7-b8e7-689075d09f13"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "evaluator_kinds"],
+      "writes": [
+        "s|tbl|public.evaluator_kinds",
+        "n|tbl|public.evaluator_kinds",
+        "e|tbl|public.evaluator_kinds",
+        "n|rel|public.evaluator_kinds",
+        "n|type|public.evaluator_kinds",
+        "n|rel|public.evaluator_kinds_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "evaluator_versions", "kind"],
+      "writes": [
+        "s|colprop|public.evaluator_versions.kind.type",
+        "s|colprop|public.evaluator_versions.kind.default"
+      ],
+      "reads": [
+        "n|tbl|public.evaluator_versions",
+        "n|sch|public",
+        "n|col|public.evaluator_versions.kind"
+      ],
+      "sqlHash": "0c7c1d9b27ead634"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "evaluator_versions"],
+      "writes": [
+        "s|fk|public.evaluator_versions.evaluator_versions_kind_evaluator_kinds_id_fkey",
+        "n|fk|public.evaluator_versions.evaluator_versions_kind_evaluator_kinds_id_fkey",
+        "e|fk|public.evaluator_versions.evaluator_versions_kind_evaluator_kinds_id_fkey",
+        "n|con|public.evaluator_versions.evaluator_versions_kind_evaluator_kinds_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.evaluator_versions",
+        "n|sch|public",
+        "n|tbl|public.evaluator_kinds",
+        "n|sch|public",
+        "n|col|public.evaluator_versions.kind",
+        "n|col|public.evaluator_kinds.id",
+        "e|uniqueness|public.evaluator_kinds.id"
+      ]
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": ["enum", "public", "evaluator_kind"],
+      "writes": [
+        "s|enum|public.evaluator_kind",
+        "n|enum|public.evaluator_kind",
+        "e|enum|public.evaluator_kind",
+        "n|type|public.evaluator_kind"
+      ],
+      "reads": ["n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "evaluator_kinds",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluator_kinds",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluator_kinds",
+        "name": "label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluator_kinds",
+        "name": "config_schema",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluator_kinds",
+        "name": "is_active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluator_versions",
+        "name": "evaluator_versions_kind_evaluator_kinds_id_fkey",
+        "nameExplicit": false,
+        "columns": ["kind"],
+        "schemaTo": "public",
+        "tableTo": "evaluator_kinds",
+        "columnsTo": ["id"],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evaluator_kinds",
+        "name": "evaluator_kinds_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"evaluator_kind\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"evaluator_versions\",\"kind\"]",
+      "set": {
+        "type": "text",
+        "typeSchema": null
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   index,
   integer,
@@ -11,8 +12,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { evaluatorKindEnum } from "./enums";
 import { projectsTable } from "./projects";
+
+export const evaluatorKindsTable = pgTable("evaluator_kinds", {
+  id: text("id").primaryKey(),
+  label: text("label").notNull(),
+  configSchema: jsonb("config_schema").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+});
 
 export const evaluatorsTable = pgTable(
   "evaluators",
@@ -38,7 +45,9 @@ export const evaluatorVersionsTable = pgTable(
       .notNull()
       .references(() => evaluatorsTable.id, { onDelete: "cascade" }),
     version: integer("version").notNull(),
-    kind: evaluatorKindEnum("kind").notNull(),
+    kind: text("kind")
+      .notNull()
+      .references(() => evaluatorKindsTable.id, { onUpdate: "cascade", onDelete: "restrict" }),
     config: jsonb("config").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
