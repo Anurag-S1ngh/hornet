@@ -83,6 +83,18 @@ Bun's automatic env loading is disabled in `bunfig.toml`; the framework integrat
 
 Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
 
+## Evaluation Execution
+
+Starting an experiment materializes one `evaluation_tasks` row per dataset item and hands them to a Postgres queue. Workers claim tasks with `FOR UPDATE SKIP LOCKED`, so run as many worker processes as needed — the experiment `concurrencyLimit` is enforced in the database, not per process.
+
+- `bun run dev:worker` starts one worker. Scale horizontally by running more processes.
+- `WORKER_CONCURRENCY` (default `10`) caps in-flight tasks per process.
+- `WORKER_POLL_MS` (default `1000`) sets the queue poll interval.
+- Retries use exponential backoff up to `maxRetries`; timeouts come from the experiment `timeoutMs`.
+- Cancelling an experiment aborts in-flight agent calls and skips queued tasks.
+- Agent endpoints must be public HTTP(S) URLs. Set `ALLOW_PRIVATE_AGENT_HOSTS=true` to allow private and loopback hosts (development or internal agents).
+- `llm_judge` evaluators report `failed` until a judge provider is configured.
+
 ## Git Hooks and Formatting
 
 - Initialize hooks: `bun run prepare`
@@ -107,6 +119,7 @@ hornet/
 - `bun run build`: Build all applications
 - `bun run dev:web`: Start only the web application
 - `bun run dev:server`: Start only the server
+- `bun run dev:worker`: Start the evaluation worker
 - `bun run check-types`: Check TypeScript types across all apps
 - `bun run db:push`: Push schema changes to database
 - `bun run db:generate`: Generate database client/types
