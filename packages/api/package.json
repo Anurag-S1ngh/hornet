@@ -13,6 +13,7 @@
     "@hornet/db": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
+    "ajv": "^8.20.0",
     "argon2": "^0.45.2",
     "drizzle-orm": "1.0.0-rc.5",
     "jose": "^6.2.15",

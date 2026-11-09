@@ -74,7 +74,7 @@ export function matchesSchema(value: unknown, schema: unknown): boolean {
 }
 
 export function runEvaluator(
-  kind: "exact_match" | "contains" | "json_schema" | "llm_judge",
+  kind: string,
   config: Record<string, unknown>,
   task: { output: unknown; expected: unknown },
   threshold: number,
@@ -85,6 +85,15 @@ export function runEvaluator(
       score: null,
       passed: null,
       reason: "llm_judge requires a configured judge provider",
+    };
+  }
+
+  if (!["exact_match", "contains", "json_schema"].includes(kind)) {
+    return {
+      status: "failed",
+      score: null,
+      passed: null,
+      reason: `Evaluator kind is not supported: ${kind}`,
     };
   }
 

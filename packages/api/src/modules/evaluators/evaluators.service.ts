@@ -3,6 +3,7 @@ import { desc, eq, max } from "drizzle-orm";
 import { evaluatorsTable, evaluatorVersionsTable } from "@hornet/db/schema";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
+import { requireActiveKind, validateEvaluatorConfig } from "../scoring/kinds.service";
 import type { WorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
 import type {
@@ -35,7 +36,7 @@ function toVersionOutput(version: {
   id: string;
   evaluatorId: string;
   version: number;
-  kind: "exact_match" | "contains" | "json_schema" | "llm_judge";
+  kind: string;
   config: unknown;
   createdAt: Date;
 }) {
@@ -167,6 +168,9 @@ export async function createEvaluatorVersion(
   input: CreateEvaluatorVersionInput,
 ) {
   await requireEvaluatorRole(ctx, userId, input.evaluatorId, ["owner", "admin"]);
+
+  const kind = await requireActiveKind(ctx, input.kind);
+  validateEvaluatorConfig(kind.configSchema, input.config);
 
   try {
     const version = await ctx.db.transaction(async (tx) => {

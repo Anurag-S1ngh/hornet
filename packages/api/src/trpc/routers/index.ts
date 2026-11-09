@@ -3,6 +3,7 @@ import { agentsRouter } from "./agents";
 import { apiKeysRouter } from "./api-keys";
 import { authRouter } from "./auth";
 import { datasetsRouter } from "./datasets";
+import { evaluatorKindsRouter } from "./evaluator-kinds";
 import { evaluatorsRouter } from "./evaluators";
 import { experimentsRouter } from "./experiments";
 import { healthCheck } from "./health";
@@ -17,6 +18,7 @@ export const appRouter = router({
   datasets: datasetsRouter,
   agents: agentsRouter,
   evaluators: evaluatorsRouter,
+  evaluatorKinds: evaluatorKindsRouter,
   experiments: experimentsRouter,
   apiKeys: apiKeysRouter,
 });

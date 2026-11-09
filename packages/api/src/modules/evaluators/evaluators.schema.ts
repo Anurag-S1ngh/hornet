@@ -2,7 +2,16 @@ import { z } from "zod";
 
 const nameSchema = z.string().trim().min(2).max(80);
 
-export const evaluatorKindSchema = z.enum(["exact_match", "contains", "json_schema", "llm_judge"]);
+export const evaluatorKindSchema = z.string().min(1).max(64);
+
+export const evaluatorKindOutput = z.object({
+  id: z.string(),
+  label: z.string(),
+  configSchema: z.record(z.string(), z.unknown()),
+  isActive: z.boolean(),
+});
+
+export const evaluatorKindListOutput = z.array(evaluatorKindOutput);
 
 export const createEvaluatorInput = z.object({
   projectId: z.uuid(),
