@@ -96,6 +96,27 @@ Starting an experiment materializes one `evaluation_tasks` row per dataset item 
 - Agent endpoints must be public HTTP(S) URLs. Set `ALLOW_PRIVATE_AGENT_HOSTS=true` to allow private and loopback hosts (development or internal agents).
 - `llm_judge` evaluators report `failed` until a judge provider is configured.
 
+## Scoring
+
+Every task output is scored by the evaluators attached to the experiment. Kinds are rows in `evaluator_kinds`; each kind carries the JSON Schema used to validate its config.
+
+Built-in kinds:
+
+- `exact_match` - deep equality with the expected value. `{ caseSensitive?, trim? }`
+- `contains` - substring match. `{ value?, caseSensitive? }`
+- `keywords` - fraction of keywords present. `{ values: string[], caseSensitive? }`
+- `json_schema` - validates output with ajv. `{ schema }`
+- `llm_judge` - OpenAI-compatible judge. `{ prompt, model?, timeoutMs?, scale?: "0-1" | "0-100" }`
+- `custom_http` - POSTs to your endpoint. `{ endpoint, headers?, authEnv?, timeoutMs? }`
+
+`custom_http` receives `{ taskId, input, expected, output, metadata, config }` and must return `{ score, passed?, reason?, metadata? }`. Use `authEnv` to name an environment variable holding the bearer token; secrets stay out of the database.
+
+The LLM judge reads `LLM_JUDGE_BASE_URL`, `LLM_JUDGE_API_KEY`, and `LLM_JUDGE_MODEL` from the worker environment. It replies with strict JSON `{ "score": number, "reason": string }`.
+
+Scoring runs inside the worker after the agent output is stored. The lease is extended by `EVALUATION_BUDGET_MS` (default `30000`) so a slow judge is never reclaimed mid-evaluation. A low score does not fail the task; only an evaluator infrastructure error does.
+
+Results are exposed through `experiments.metrics` (per-evaluator aggregates and task pass rate) and `experiments.results` (keyset-paginated per-task results). Available kinds are listed by `evaluatorKinds.list`. Setting `is_active = false` blocks new versions of a kind; existing versions keep scoring.
+
 ## Git Hooks and Formatting
 
 - Initialize hooks: `bun run prepare`
