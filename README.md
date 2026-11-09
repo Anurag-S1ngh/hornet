@@ -90,6 +90,7 @@ Starting an experiment materializes one `evaluation_tasks` row per dataset item 
 - `bun run dev:worker` starts one worker. Scale horizontally by running more processes.
 - `WORKER_CONCURRENCY` (default `10`) caps in-flight tasks per process.
 - `WORKER_POLL_MS` (default `1000`) sets the queue poll interval.
+- `LEASE_GRACE_MS` (default `15000`) is how long a task lease outlives its timeout before the reaper reclaims it after a crash.
 - Retries use exponential backoff up to `maxRetries`; timeouts come from the experiment `timeoutMs`.
 - Cancelling an experiment aborts in-flight agent calls and skips queued tasks.
 - Agent endpoints must be public HTTP(S) URLs. Set `ALLOW_PRIVATE_AGENT_HOSTS=true` to allow private and loopback hosts (development or internal agents).
