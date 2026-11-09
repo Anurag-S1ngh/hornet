@@ -6,6 +6,18 @@ import {
   updateExperiment,
 } from "../../modules/experiments/experiments.service";
 import {
+  cancelExperiment,
+  getExecutionProgress,
+  listTasks,
+  retryFailedTasks,
+  startExperiment,
+} from "../../modules/execution/dispatcher.service";
+import {
+  executionProgressOutput,
+  taskListInput,
+  taskListOutput,
+} from "../../modules/execution/execution.schema";
+import {
   createExperimentInput,
   experimentDetailOutput,
   experimentIdInput,
@@ -39,4 +51,24 @@ export const experimentsRouter = router({
     .input(experimentIdInput)
     .output(deleteOutput)
     .mutation(({ ctx, input }) => deleteExperiment(ctx, ctx.user.id, input.id)),
+  start: protectedProcedure
+    .input(experimentIdInput)
+    .output(deleteOutput)
+    .mutation(({ ctx, input }) => startExperiment(ctx, ctx.user.id, input.id)),
+  cancel: protectedProcedure
+    .input(experimentIdInput)
+    .output(deleteOutput)
+    .mutation(({ ctx, input }) => cancelExperiment(ctx, ctx.user.id, input.id)),
+  retryFailed: protectedProcedure
+    .input(experimentIdInput)
+    .output(deleteOutput)
+    .mutation(({ ctx, input }) => retryFailedTasks(ctx, ctx.user.id, input.id)),
+  progress: protectedProcedure
+    .input(experimentIdInput)
+    .output(executionProgressOutput)
+    .query(({ ctx, input }) => getExecutionProgress(ctx, ctx.user.id, input.id)),
+  tasks: protectedProcedure
+    .input(taskListInput)
+    .output(taskListOutput)
+    .query(({ ctx, input }) => listTasks(ctx, ctx.user.id, input)),
 });
