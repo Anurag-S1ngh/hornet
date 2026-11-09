@@ -18,6 +18,13 @@ import {
   taskListOutput,
 } from "../../modules/execution/execution.schema";
 import {
+  experimentMetricsOutput,
+  metricsInput,
+  resultsInput,
+  resultsOutput,
+} from "../../modules/scoring/scoring.schema";
+import { getExperimentMetrics, listExperimentResults } from "../../modules/scoring/scoring.service";
+import {
   createExperimentInput,
   experimentDetailOutput,
   experimentIdInput,
@@ -71,4 +78,12 @@ export const experimentsRouter = router({
     .input(taskListInput)
     .output(taskListOutput)
     .query(({ ctx, input }) => listTasks(ctx, ctx.user.id, input)),
+  metrics: protectedProcedure
+    .input(metricsInput)
+    .output(experimentMetricsOutput)
+    .query(({ ctx, input }) => getExperimentMetrics(ctx, ctx.user.id, input.experimentId)),
+  results: protectedProcedure
+    .input(resultsInput)
+    .output(resultsOutput)
+    .query(({ ctx, input }) => listExperimentResults(ctx, ctx.user.id, input)),
 });
