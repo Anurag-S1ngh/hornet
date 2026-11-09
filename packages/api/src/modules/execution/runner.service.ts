@@ -45,17 +45,22 @@ async function finish(
     .where(eq(evaluationTasksTable.id, taskId));
 }
 
+export type TaskOutcome = {
+  status: "succeeded" | "failed" | "cancelled" | "pending" | "skipped";
+  errorKind?: string;
+};
+
 async function recordAgentFailure(
   db: Database,
   task: ClaimedTask,
   maxRetries: number,
   failure: Failure,
-) {
+): Promise<TaskOutcome> {
   const canRetry = failure.retryable && task.attemptCount <= maxRetries;
 
   if (!canRetry) {
     await finish(db, task.id, "failed", failure);
-    return;
+    return { status: "failed", errorKind: failure.kind };
   }
 
   await db
@@ -68,9 +73,15 @@ async function recordAgentFailure(
       error: failure,
     })
     .where(eq(evaluationTasksTable.id, task.id));
+
+  return { status: "pending", errorKind: failure.kind };
 }
 
-export async function executeTask(db: Database, task: ClaimedTask, signal?: AbortSignal) {
+export async function executeTask(
+  db: Database,
+  task: ClaimedTask,
+  signal?: AbortSignal,
+): Promise<TaskOutcome> {
   const [row] = await db
     .select({
       status: evaluationTasksTable.status,
@@ -89,12 +100,12 @@ export async function executeTask(db: Database, task: ClaimedTask, signal?: Abor
     .limit(1);
 
   if (!row || row.status !== "running") {
-    return;
+    return { status: "skipped" };
   }
 
   if (row.experimentStatus !== "running") {
     await finish(db, task.id, "cancelled");
-    return;
+    return { status: "cancelled" };
   }
 
   let output = task.output;
@@ -115,10 +126,18 @@ export async function executeTask(db: Database, task: ClaimedTask, signal?: Abor
     } catch (error) {
       if (signal?.aborted) {
         await finish(db, task.id, "cancelled");
-        return;
+        return { status: "cancelled" };
       }
-      await recordAgentFailure(db, task, row.maxRetries, normalizeError(error));
-      return;
+      return recordAgentFailure(db, task, row.maxRetries, normalizeError(error));
+    }
+
+    // output exists on resume, so only a fresh agent call can overrun the deadline
+    if (Date.now() > new Date(task.deadlineAt).getTime()) {
+      return recordAgentFailure(db, task, row.maxRetries, {
+        kind: "timeout",
+        message: "Agent call exceeded the task deadline",
+        retryable: true,
+      });
     }
   }
 
@@ -179,6 +198,8 @@ export async function executeTask(db: Database, task: ClaimedTask, signal?: Abor
       })
       .where(eq(evaluationTasksTable.id, task.id));
   });
+
+  return failed ? { status: "failed", errorKind: "evaluator" } : { status: "succeeded" };
 }
 
 export async function cancellingExperimentIds(db: Database) {
