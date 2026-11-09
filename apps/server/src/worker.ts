@@ -46,18 +46,44 @@ async function tick() {
       return;
     }
 
+    const claimStartedAt = performance.now();
     const tasks = await claimTasks(db, workerId, free);
+    const claimMs = Math.round(performance.now() - claimStartedAt);
+
+    if (tasks.length > 0) {
+      console.log(JSON.stringify({ event: "claim", workerId, claimMs, tasks: tasks.length }));
+    }
 
     for (const task of tasks) {
       const controller = new AbortController();
       inFlight.set(task.id, { controller, experimentId: task.experimentId });
+      const startedAt = performance.now();
 
       void executeTask(db, task, controller.signal)
+        .then((outcome) => {
+          console.log(
+            JSON.stringify({
+              event: "task",
+              workerId,
+              taskId: task.id,
+              experimentId: task.experimentId,
+              status: outcome.status,
+              attempt: task.attemptCount,
+              errorKind: outcome.errorKind ?? null,
+              durationMs: Math.round(performance.now() - startedAt),
+            }),
+          );
+        })
         .catch((error) => {
           console.error("[worker] task failed", task.id, error);
         })
         .finally(() => {
           inFlight.delete(task.id);
+          if (inFlight.size === 0) {
+            void finalizeExperiments(db).catch((error) => {
+              console.error("[worker] finalize failed", error);
+            });
+          }
         });
     }
   } catch (error) {
