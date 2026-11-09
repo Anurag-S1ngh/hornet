@@ -1,3 +1,5 @@
+import { isPrivateHost } from "../../lib/private-host";
+
 export type AgentConfig = {
   endpoint: string;
   headers?: Record<string, string>;
@@ -17,26 +19,6 @@ const RETRYABLE_KINDS: AgentErrorKind[] = ["timeout", "network", "http_5xx"];
 
 function agentError(kind: AgentErrorKind, message: string, status?: number): AgentError {
   return { kind, retryable: RETRYABLE_KINDS.includes(kind), message, status };
-}
-
-// shortcut: blocks literal private hosts only, no DNS re-resolution check
-export function isPrivateHost(hostname: string) {
-  if (process.env.ALLOW_PRIVATE_AGENT_HOSTS === "true") {
-    return false;
-  }
-
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  return (
-    host === "localhost" ||
-    host === "::1" ||
-    host.startsWith("127.") ||
-    host.startsWith("10.") ||
-    host.startsWith("192.168.") ||
-    host.startsWith("169.254.") ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".internal")
-  );
 }
 
 export function backoffMs(attempt: number) {

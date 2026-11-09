@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { backoffMs, isPrivateHost } from "./agent-client";
+import { isPrivateHost } from "../../lib/private-host";
+
+import { backoffMs } from "./agent-client";
 import { matchesSchema, runEvaluator } from "./evaluator-runner";
 
 describe("agent client", () => {

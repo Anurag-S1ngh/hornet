@@ -1,0 +1,85 @@
+import { isPrivateHost } from "../../lib/private-host";
+
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+export class HttpEvaluatorError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = "HttpEvaluatorError";
+  }
+}
+
+export async function postJson(
+  url: string,
+  options: {
+    headers?: Record<string, string>;
+    body: unknown;
+    timeoutMs: number;
+    signal?: AbortSignal;
+    fetch: typeof fetch;
+  },
+): Promise<unknown> {
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new HttpEvaluatorError("Endpoint is not a valid URL", false);
+  }
+
+  if (!["http:", "https:"].includes(target.protocol)) {
+    throw new HttpEvaluatorError("Endpoint must use http or https", false);
+  }
+
+  if (isPrivateHost(target.hostname)) {
+    throw new HttpEvaluatorError("Endpoint must not target a private host", false);
+  }
+
+  const timeout = AbortSignal.timeout(options.timeoutMs);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+
+  let response: Response;
+  try {
+    response = await options.fetch(target, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...options.headers },
+      body: JSON.stringify(options.body),
+      signal,
+      redirect: "manual",
+    });
+  } catch (error) {
+    const timedOut = timeout.aborted && !options.signal?.aborted;
+    throw new HttpEvaluatorError(
+      error instanceof Error ? error.message : "Request failed",
+      timedOut,
+    );
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    throw new HttpEvaluatorError("Endpoint must not redirect", false);
+  }
+
+  if (!response.ok) {
+    throw new HttpEvaluatorError(
+      `Endpoint returned ${response.status}`,
+      response.status >= 500 || response.status === 429,
+    );
+  }
+
+  const text = await response.text();
+  if (text.length > MAX_RESPONSE_BYTES) {
+    throw new HttpEvaluatorError("Response exceeded 5MB", false);
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new HttpEvaluatorError("Response was not JSON", false);
+  }
+}
+
+export function isScore(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+}
