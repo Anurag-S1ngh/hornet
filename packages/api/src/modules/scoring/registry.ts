@@ -1,13 +1,20 @@
 import { containsEvaluator } from "./evaluators/contains";
+import { customHttpEvaluator } from "./evaluators/custom-http";
 import { exactMatchEvaluator } from "./evaluators/exact-match";
 import { jsonSchemaEvaluator } from "./evaluators/json-schema";
 import { keywordsEvaluator } from "./evaluators/keywords";
+import { llmJudgeEvaluator } from "./evaluators/llm-judge";
 import type { Evaluator, EvaluatorContext, EvaluatorResult } from "./types";
 
 const registry = new Map<string, Evaluator>(
-  [exactMatchEvaluator, containsEvaluator, keywordsEvaluator, jsonSchemaEvaluator].map(
-    (evaluator) => [evaluator.kind, evaluator],
-  ),
+  [
+    exactMatchEvaluator,
+    containsEvaluator,
+    keywordsEvaluator,
+    jsonSchemaEvaluator,
+    llmJudgeEvaluator,
+    customHttpEvaluator,
+  ].map((evaluator) => [evaluator.kind, evaluator]),
 );
 
 export function registerEvaluator(evaluator: Evaluator) {
