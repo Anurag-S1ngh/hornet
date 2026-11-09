@@ -15,7 +15,7 @@ const db = createDb(ENV);
 const workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
 const concurrency = Number(process.env.WORKER_CONCURRENCY ?? 10);
 const pollMs = Number(process.env.WORKER_POLL_MS ?? 1000);
-const maintenanceMs = 15_000;
+const maintenanceMs = 5_000;
 
 const inFlight = new Map<string, { controller: AbortController; experimentId: string }>();
 let stopping = false;
