@@ -12,6 +12,9 @@ export type ClaimedTask = {
 
 type RawResult = { rows: Record<string, unknown>[] };
 
+// lease outlives the agent timeout so a slow-but-alive task is never stolen
+const leaseGraceMs = Number(process.env.LEASE_GRACE_MS ?? 15_000);
+
 function rowsOf(result: unknown): Record<string, unknown>[] {
   const value = Array.isArray(result) ? result[0] : result;
   return (value as RawResult | undefined)?.rows ?? [];
@@ -94,7 +97,7 @@ export async function claimTasks(
               attempt_count = t.attempt_count + case when t.output is null then 1 else 0 end,
               started_at = coalesce(t.started_at, now()),
               deadline_at = now() + (e.timeout_ms * interval '1 millisecond'),
-              lease_expires_at = now() + ((e.timeout_ms + 60000) * interval '1 millisecond')
+              lease_expires_at = now() + ((e.timeout_ms + ${sql.raw(String(leaseGraceMs))}) * interval '1 millisecond')
           from experiments e
           where e.id = ${experiment.id}
             and t.experiment_id = e.id
