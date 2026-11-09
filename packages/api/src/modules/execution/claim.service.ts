@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "@hornet/db";
 
+import { leaseGraceMs } from "./config";
+
 export type ClaimedTask = {
   id: string;
   experimentId: string;
@@ -11,9 +13,6 @@ export type ClaimedTask = {
 };
 
 type RawResult = { rows: Record<string, unknown>[] };
-
-// lease outlives the agent timeout so a slow-but-alive task is never stolen
-const leaseGraceMs = Number(process.env.LEASE_GRACE_MS ?? 15_000);
 
 function rowsOf(result: unknown): Record<string, unknown>[] {
   const value = Array.isArray(result) ? result[0] : result;

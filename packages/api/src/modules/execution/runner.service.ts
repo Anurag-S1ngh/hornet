@@ -12,8 +12,9 @@ import {
 import type { Database } from "@hornet/db";
 
 import { backoffMs, callAgent, type AgentError } from "./agent-client";
-import { runEvaluator } from "./evaluator-runner";
 import type { ClaimedTask } from "./claim.service";
+import { evaluationBudgetMs, leaseGraceMs } from "./config";
+import { evaluateWith } from "../scoring/registry";
 
 type Failure = { kind: string; message: string; status?: number; retryable: boolean };
 
@@ -121,7 +122,12 @@ export async function executeTask(
       output = result.output;
       await db
         .update(evaluationTasksTable)
-        .set({ output, usage: result.usage, status: "evaluating" })
+        .set({
+          output,
+          usage: result.usage,
+          status: "evaluating",
+          leaseExpiresAt: new Date(Date.now() + evaluationBudgetMs + leaseGraceMs),
+        })
         .where(eq(evaluationTasksTable.id, task.id));
     } catch (error) {
       if (signal?.aborted) {
@@ -157,15 +163,31 @@ export async function executeTask(
     .where(eq(experimentEvaluatorsTable.experimentId, task.experimentId))
     .orderBy(asc(experimentEvaluatorsTable.position));
 
-  const results = evaluators.map((evaluator) => ({
-    evaluatorVersionId: evaluator.evaluatorVersionId,
-    result: runEvaluator(
-      evaluator.kind,
-      evaluator.config as Record<string, unknown>,
-      { output, expected: row.expected },
-      evaluator.threshold,
-    ),
-  }));
+  const budgetSignal = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(evaluationBudgetMs)])
+    : AbortSignal.timeout(evaluationBudgetMs);
+
+  const results = await Promise.all(
+    evaluators.map(async (evaluator) => {
+      const result = await evaluateWith(evaluator.kind, {
+        taskId: task.id,
+        evaluatorVersionId: evaluator.evaluatorVersionId,
+        input: row.input,
+        expected: row.expected,
+        output,
+        metadata: {},
+        config: evaluator.config as Record<string, unknown>,
+        signal: budgetSignal,
+        fetch: globalThis.fetch,
+      });
+
+      return {
+        evaluatorVersionId: evaluator.evaluatorVersionId,
+        result,
+        passed: result.status === "succeeded" ? result.score >= evaluator.threshold : null,
+      };
+    }),
+  );
 
   const failed = results.find((entry) => entry.result.status === "failed");
 
@@ -175,14 +197,14 @@ export async function executeTask(
 
     if (results.length > 0) {
       await tx.insert(evaluatorResultsTable).values(
-        results.map(({ evaluatorVersionId, result }) => ({
+        results.map(({ evaluatorVersionId, result, passed }) => ({
           taskId: task.id,
           evaluatorVersionId,
           status: result.status,
-          score: result.score,
-          passed: result.passed,
+          score: result.status === "succeeded" ? result.score : null,
+          passed,
           reason: result.reason,
-          metadata: result.metadata ?? {},
+          metadata: result.status === "succeeded" ? (result.metadata ?? {}) : {},
         })),
       );
     }
