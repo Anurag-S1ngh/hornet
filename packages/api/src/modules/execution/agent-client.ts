@@ -74,7 +74,9 @@ export async function callAgent(
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "idempotency-key": `${input.taskId}:${input.attempt}`,
+        // stable per task so a crash-resumed attempt is deduped by the agent
+        "idempotency-key": input.taskId,
+        "x-attempt": String(input.attempt),
         ...config.headers,
       },
       body: JSON.stringify({ taskId: input.taskId, input: input.input, expected: input.expected }),
