@@ -21,6 +21,10 @@ function agentError(kind: AgentErrorKind, message: string, status?: number): Age
 
 // shortcut: blocks literal private hosts only, no DNS re-resolution check
 export function isPrivateHost(hostname: string) {
+  if (process.env.ALLOW_PRIVATE_AGENT_HOSTS === "true") {
+    return false;
+  }
+
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   return (
     host === "localhost" ||
