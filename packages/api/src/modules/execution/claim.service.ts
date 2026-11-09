@@ -69,6 +69,25 @@ export async function claimTasks(
 
       const rows = rowsOf(
         await tx.execute(sql`
+          select id from evaluation_tasks
+          where experiment_id = ${experiment.id}
+            and status = 'pending'
+            and next_run_at <= now()
+          order by next_run_at, id
+          limit ${sql.raw(String(slots))}
+          for update skip locked
+        `),
+      );
+      const ids = rows.map((row) => String(row.id));
+
+      if (ids.length === 0) {
+        continue;
+      }
+
+      // postgres over-updates when FOR UPDATE sits inside an UPDATE's IN (subquery LIMIT),
+      // so ids are locked first and updated by id in the same transaction
+      const claimedRows = rowsOf(
+        await tx.execute(sql`
           update evaluation_tasks t
           set status = 'running',
               claimed_by = ${workerId},
@@ -79,22 +98,18 @@ export async function claimTasks(
           from experiments e
           where e.id = ${experiment.id}
             and t.experiment_id = e.id
-            and t.id in (
-              select id from evaluation_tasks
-              where experiment_id = ${experiment.id}
-                and status = 'pending'
-                and next_run_at <= now()
-              order by next_run_at, id
-              limit ${slots}
-              for update skip locked
-            )
+            and t.status = 'pending'
+            and t.id in (${sql.join(
+              ids.map((id) => sql`${id}::uuid`),
+              sql`, `,
+            )})
           returning t.id, t.experiment_id, t.dataset_item_id, t.output,
                     t.attempt_count, t.deadline_at
         `),
       );
 
       claimed.push(
-        ...rows.map((row) => ({
+        ...claimedRows.map((row) => ({
           id: String(row.id),
           experimentId: String(row.experiment_id),
           datasetItemId: String(row.dataset_item_id),
