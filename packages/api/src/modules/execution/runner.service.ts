@@ -194,10 +194,12 @@ export async function reapExpiredLeases(db: Database) {
   const result = await db.execute(sql`
     update evaluation_tasks t
     set status = case
+          when e.status = 'cancelling' then 'cancelled'::task_status
           when t.output is null and t.attempt_count > e.max_retries then 'failed'::task_status
           else 'pending'::task_status
         end,
         finished_at = case
+          when e.status = 'cancelling' then now()
           when t.output is null and t.attempt_count > e.max_retries then now()
           else t.finished_at
         end,
