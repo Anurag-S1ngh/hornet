@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { BrandLockup } from "@/components/brand";
 import { DotField } from "@/components/dot-matrix";
 import { useTRPC } from "@/utils/trpc";
 
@@ -54,8 +55,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="grid min-h-svh grid-cols-1 bg-background lg:grid-cols-[15rem_1fr]">
       <aside className="hidden flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
         <div className="border-b border-sidebar-border px-5 py-5">
-          <Link href="/" className="font-display text-xl tracking-tight">
-            Hornet<span className="text-signal">.</span>
+          <Link href="/" aria-label="Hornet home">
+            <BrandLockup markClassName="size-5" wordmarkClassName="text-lg" />
           </Link>
         </div>
 
@@ -108,10 +109,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-col">
         <header className="flex items-center justify-between border-b border-foreground/10 px-6 py-4 lg:px-10">
           <div className="flex items-center gap-3">
-            <Link href="/dashboard" className="font-display text-lg lg:hidden">
-              Hornet<span className="text-signal">.</span>
+            <Link href="/dashboard" aria-label="Hornet dashboard" className="lg:hidden">
+              <BrandLockup markClassName="size-5" wordmarkClassName="text-lg" />
             </Link>
-            <p className="label-caps hidden lg:block">Agent evaluation platform</p>
           </div>
           <Link
             href="/dashboard"

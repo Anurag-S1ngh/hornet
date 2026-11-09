@@ -9,7 +9,9 @@ export default function LoginPage() {
       <main className="flex items-start justify-center px-4 py-16">
         <div className="w-full max-w-sm">
           <p className="label-caps">Welcome back</p>
-          <h1 className="mt-3 font-display text-4xl leading-none tracking-tight">Sign in</h1>
+          <h1 className="mt-3 font-sans text-4xl font-semibold leading-none tracking-[-0.04em]">
+            Sign in
+          </h1>
           <p className="mt-3 text-sm text-muted-foreground">
             Continue to your dashboard to manage experiments.
           </p>

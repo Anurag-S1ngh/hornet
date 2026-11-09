@@ -1,17 +1,31 @@
 @import "@hornet/ui/globals.css";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display:
-    var(--font-instrument-serif), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --color-dot-red: oklch(0.6 0.21 22);
   --color-dot-blue: oklch(0.64 0.17 248);
   --color-dot-violet: oklch(0.62 0.22 300);
   --color-dot-green: oklch(0.72 0.17 150);
   --color-dot-amber: oklch(0.82 0.15 85);
-  --color-signal: oklch(0.55 0.24 265);
+  --color-signal: #e9652b;
+
+  --color-paper: #fcfbf9;
+  --color-ink: #12141c;
+  --color-graphite: #1b1c22;
+  --color-ink-soft: #21232b;
+  --color-brand: #e9652b;
+  --color-brand-deep: #c94f1c;
+  --color-peach: #f5d2bc;
+  --color-lilac: #c2abf3;
+  --color-brand-violet: #5b2bd6;
+
+  --color-butter: #fdf7de;
+  --color-mustard: #de9e37;
+  --color-mustard-ink: #c98a22;
+  --color-mustard-deep: #9a660b;
 }
 
 :root {
@@ -32,7 +46,7 @@
   --destructive: oklch(0.55 0.21 25);
   --border: oklch(0.86 0.005 85);
   --input: oklch(0.86 0.005 85);
-  --ring: oklch(0.55 0.24 265);
+  --ring: oklch(0.64 0.19 42);
   --radius: 0.125rem;
   --sidebar: oklch(0.94 0.006 85);
   --sidebar-foreground: oklch(0.17 0 0);
@@ -62,7 +76,7 @@
   --destructive: oklch(0.62 0.2 25);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.6 0.19 265);
+  --ring: oklch(0.68 0.18 42);
   --radius: 0.125rem;
   --sidebar: oklch(0.105 0 0);
   --sidebar-foreground: oklch(0.94 0 0);
@@ -80,12 +94,12 @@
 }
 
 @layer base {
-  body {
-    font-feature-settings: "ss01", "cv11";
+  ::selection {
+    background: color-mix(in oklch, var(--color-brand) 28%, transparent);
   }
 
-  ::selection {
-    background: color-mix(in oklch, var(--ring) 30%, transparent);
+  html {
+    scroll-padding-top: 2rem;
   }
 }
 
@@ -95,10 +109,49 @@
 }
 
 @utility label-caps {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 0.6875rem;
   line-height: 1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted-foreground);
+}
+
+@keyframes ascii-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ascii-orbit-pulse {
+  from,
+  to {
+    opacity: var(--ascii-dim);
+  }
+  50% {
+    opacity: var(--ascii-bright);
+  }
+}
+
+.ascii-orbit-spin {
+  animation: ascii-orbit-spin 110s linear infinite;
+  transform-origin: 50% 50%;
+}
+
+.ascii-orbit-ring {
+  animation: ascii-orbit-pulse 5.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascii-orbit-spin,
+  .ascii-orbit-ring {
+    animation: none;
+  }
+
+  .ascii-orbit-ring {
+    opacity: var(--ascii-bright);
+  }
 }

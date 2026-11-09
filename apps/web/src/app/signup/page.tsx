@@ -10,7 +10,7 @@ export default function SignupPage() {
       <main className="flex items-start justify-center px-4 py-16">
         <div className="w-full max-w-sm">
           <p className="label-caps">Get started</p>
-          <h1 className="mt-3 font-display text-4xl leading-none tracking-tight">
+          <h1 className="mt-3 font-sans text-4xl font-semibold leading-none tracking-[-0.04em]">
             Create an account
           </h1>
           <p className="mt-3 text-sm text-muted-foreground">
