@@ -1,0 +1,541 @@
+"use client";
+
+import { Button } from "@hornet/ui/components/button";
+import { Input } from "@hornet/ui/components/input";
+import { Label } from "@hornet/ui/components/label";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { useProject } from "@/components/project-context";
+import { StatusBadge } from "@/components/status-badge";
+import { useTRPC } from "@/utils/trpc";
+
+type Mode = "experiments" | "versions";
+
+type Run =
+  | {
+      mode: "experiments";
+      baselineExperimentId: string;
+      candidateExperimentIds: string[];
+      minScoreDelta: number;
+      minSampleSize: number;
+    }
+  | {
+      mode: "versions";
+      agentId: string;
+      baselineVersionId?: string;
+      candidateVersionIds?: string[];
+      minScoreDelta: number;
+      minSampleSize: number;
+    };
+
+function formatDelta(value: number | null, digits = 3) {
+  if (value === null) return "—";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(digits)}`;
+}
+
+function percent(value: number) {
+  return `${Math.round(value * 100)}%`;
+}
+
+export default function ComparePage() {
+  const { project } = useProject();
+  const trpc = useTRPC();
+
+  const [mode, setMode] = useState<Mode>("experiments");
+  const [baselineExperimentId, setBaselineExperimentId] = useState("");
+  const [candidateExperiments, setCandidateExperiments] = useState<string[]>([]);
+  const [agentId, setAgentId] = useState("");
+  const [baselineVersionId, setBaselineVersionId] = useState("");
+  const [candidateVersions, setCandidateVersions] = useState<string[]>([]);
+  const [minScoreDelta, setMinScoreDelta] = useState("0.05");
+  const [minSampleSize, setMinSampleSize] = useState("20");
+  const [run, setRun] = useState<Run | null>(null);
+  const [activeCandidate, setActiveCandidate] = useState(0);
+  const [cursor, setCursor] = useState(0);
+
+  const comparable = useQuery(trpc.experiments.comparable.queryOptions({ projectId: project.id }));
+  const agents = useQuery(trpc.agents.list.queryOptions({ projectId: project.id }));
+  const versionRuns = useQuery(
+    trpc.agents.versionRuns.queryOptions({ id: agentId }, { enabled: Boolean(agentId) }),
+  );
+
+  const experienceInput =
+    run?.mode === "experiments"
+      ? {
+          baselineExperimentId: run.baselineExperimentId,
+          candidateExperimentIds: run.candidateExperimentIds,
+          minScoreDelta: run.minScoreDelta,
+          minSampleSize: run.minSampleSize,
+          cursor,
+          limit: 50,
+        }
+      : {
+          baselineExperimentId: "00000000-0000-0000-0000-000000000000",
+          candidateExperimentIds: ["00000000-0000-0000-0000-000000000001"],
+          minScoreDelta: 0.05,
+          minSampleSize: 20,
+          cursor: 0,
+          limit: 50,
+        };
+
+  const versionInput =
+    run?.mode === "versions"
+      ? {
+          agentId: run.agentId,
+          baselineVersionId: run.baselineVersionId,
+          candidateVersionIds: run.candidateVersionIds,
+          minScoreDelta: run.minScoreDelta,
+          minSampleSize: run.minSampleSize,
+          cursor,
+          limit: 50,
+        }
+      : {
+          agentId: "00000000-0000-0000-0000-000000000000",
+          minScoreDelta: 0.05,
+          minSampleSize: 20,
+          cursor: 0,
+          limit: 50,
+        };
+
+  const experimentComparison = useQuery(
+    trpc.experiments.compare.queryOptions(experienceInput, {
+      enabled: run?.mode === "experiments",
+    }),
+  );
+  const versionComparison = useQuery(
+    trpc.experiments.compareVersions.queryOptions(versionInput, {
+      enabled: run?.mode === "versions",
+    }),
+  );
+
+  const result = run?.mode === "versions" ? versionComparison.data : experimentComparison.data;
+  const loading =
+    run?.mode === "versions" ? versionComparison.isLoading : experimentComparison.isLoading;
+  const candidate = result?.candidates[activeCandidate];
+  const availableExperiments = (comparable.data ?? []).filter(
+    (experiment) => experiment.id !== baselineExperimentId,
+  );
+  const runsWithExperiments = (versionRuns.data ?? []).filter((entry) => entry.latestExperiment);
+
+  function startComparison() {
+    const delta = Math.min(1, Math.max(0, Number(minScoreDelta) || 0.05));
+    const sample = Math.max(1, Number(minSampleSize) || 20);
+
+    if (mode === "experiments") {
+      if (!baselineExperimentId || candidateExperiments.length === 0) return;
+      setRun({
+        mode: "experiments",
+        baselineExperimentId,
+        candidateExperimentIds: candidateExperiments,
+        minScoreDelta: delta,
+        minSampleSize: sample,
+      });
+    } else {
+      if (!agentId) return;
+      setRun({
+        mode: "versions",
+        agentId,
+        baselineVersionId: baselineVersionId || undefined,
+        candidateVersionIds: candidateVersions.length > 0 ? candidateVersions : undefined,
+        minScoreDelta: delta,
+        minSampleSize: sample,
+      });
+    }
+
+    setActiveCandidate(0);
+    setCursor(0);
+  }
+
+  function toggle(list: string[], value: string, setList: (next: string[]) => void) {
+    setList(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  }
+
+  return (
+    <section className="space-y-8">
+      <div>
+        <h2 className="font-display text-2xl tracking-tight">Compare</h2>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
+          Measure whether a new agent version improved or regressed against a baseline.
+        </p>
+      </div>
+
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant={mode === "experiments" ? "default" : "outline"}
+          onClick={() => setMode("experiments")}
+        >
+          Experiments
+        </Button>
+        <Button
+          size="sm"
+          variant={mode === "versions" ? "default" : "outline"}
+          onClick={() => setMode("versions")}
+        >
+          Agent versions
+        </Button>
+      </div>
+
+      <div className="space-y-4 border border-foreground/10 bg-card p-6">
+        {mode === "experiments" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="compare-baseline">Baseline experiment</Label>
+              <select
+                id="compare-baseline"
+                value={baselineExperimentId}
+                onChange={(event) => {
+                  setBaselineExperimentId(event.target.value);
+                  setCandidateExperiments([]);
+                }}
+                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+              >
+                <option value="">Select a baseline</option>
+                {(comparable.data ?? []).map((experiment) => (
+                  <option key={experiment.id} value={experiment.id}>
+                    {experiment.name} · agent v{experiment.agentVersion.version}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label>Candidates (max 5)</Label>
+              <div className="max-h-40 space-y-2 overflow-auto border border-foreground/10 p-3">
+                {availableExperiments.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Select a baseline first.</p>
+                ) : (
+                  availableExperiments.map((experiment) => (
+                    <label key={experiment.id} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={candidateExperiments.includes(experiment.id)}
+                        disabled={
+                          !candidateExperiments.includes(experiment.id) &&
+                          candidateExperiments.length >= 5
+                        }
+                        onChange={() =>
+                          toggle(candidateExperiments, experiment.id, setCandidateExperiments)
+                        }
+                        className="size-4 accent-foreground"
+                      />
+                      <span>
+                        {experiment.name} · agent v{experiment.agentVersion.version}
+                      </span>
+                    </label>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="compare-agent">Agent</Label>
+              <select
+                id="compare-agent"
+                value={agentId}
+                onChange={(event) => {
+                  setAgentId(event.target.value);
+                  setBaselineVersionId("");
+                  setCandidateVersions([]);
+                }}
+                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+              >
+                <option value="">Select an agent</option>
+                {(agents.data ?? []).map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="compare-baseline-version">Baseline version</Label>
+              <select
+                id="compare-baseline-version"
+                value={baselineVersionId}
+                onChange={(event) => setBaselineVersionId(event.target.value)}
+                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                disabled={!agentId}
+              >
+                <option value="">Automatic (previous version)</option>
+                {runsWithExperiments.map((entry) => (
+                  <option key={entry.agentVersion.id} value={entry.agentVersion.id}>
+                    v{entry.agentVersion.version} · {entry.latestExperiment?.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Candidates (blank = all newer versions)</Label>
+              <div className="max-h-40 space-y-2 overflow-auto border border-foreground/10 p-3">
+                {runsWithExperiments.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Select an agent first.</p>
+                ) : (
+                  runsWithExperiments
+                    .filter((entry) => entry.agentVersion.id !== baselineVersionId)
+                    .map((entry) => (
+                      <label
+                        key={entry.agentVersion.id}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={candidateVersions.includes(entry.agentVersion.id)}
+                          onChange={() =>
+                            toggle(candidateVersions, entry.agentVersion.id, setCandidateVersions)
+                          }
+                          className="size-4 accent-foreground"
+                        />
+                        <span>
+                          v{entry.agentVersion.version} · {entry.latestExperiment?.name}
+                        </span>
+                      </label>
+                    ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="compare-delta">Min score delta</Label>
+            <Input
+              id="compare-delta"
+              type="number"
+              min={0}
+              max={1}
+              step={0.01}
+              value={minScoreDelta}
+              onChange={(event) => setMinScoreDelta(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="compare-sample">Min sample size</Label>
+            <Input
+              id="compare-sample"
+              type="number"
+              min={1}
+              value={minSampleSize}
+              onChange={(event) => setMinSampleSize(event.target.value)}
+            />
+          </div>
+          <div className="flex items-end">
+            <Button
+              onClick={startComparison}
+              disabled={
+                mode === "experiments"
+                  ? !baselineExperimentId || candidateExperiments.length === 0
+                  : !agentId
+              }
+            >
+              Compare
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="h-32 animate-pulse bg-muted" aria-busy="true" aria-label="Comparing" />
+      ) : result && candidate ? (
+        <div className="space-y-8">
+          {run?.mode === "versions" &&
+          versionComparison.data &&
+          versionComparison.data.selection.warnings.length > 0 ? (
+            <ul className="space-y-1 text-xs text-amber-600 dark:text-amber-400">
+              {versionComparison.data.selection.warnings.map((warning) => (
+                <li key={warning}>{warning.replaceAll("_", " ")}</li>
+              ))}
+            </ul>
+          ) : null}
+
+          <div>
+            <p className="label-caps">Comparison</p>
+            <h3 className="mt-2 font-display text-2xl tracking-tight">
+              agent v{result.baseline.agentVersion.version} →{" "}
+              {candidate.experiment.agentVersion.version
+                ? `v${candidate.experiment.agentVersion.version}`
+                : candidate.experiment.name}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {result.baseline.name} → {candidate.experiment.name}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {result.candidates.map((entry, index) => (
+              <Button
+                key={entry.experiment.id}
+                size="sm"
+                variant={index === activeCandidate ? "default" : "outline"}
+                onClick={() => {
+                  setActiveCandidate(index);
+                  setCursor(0);
+                }}
+              >
+                {entry.experiment.name}
+              </Button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <StatusBadge status={candidate.verdict} />
+            <p className="text-sm text-muted-foreground">
+              {candidate.summary.tasks.compared} compared ·{" "}
+              <span className="text-emerald-600 dark:text-emerald-400">
+                {candidate.summary.tasks.improved} improved
+              </span>{" "}
+              ·{" "}
+              <span className="text-red-600 dark:text-red-400">
+                {candidate.summary.tasks.regressed} regressed
+              </span>{" "}
+              · {candidate.summary.tasks.unchanged} unchanged · {candidate.summary.tasks.missing}{" "}
+              missing
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div className="bg-muted/40 px-3 py-4">
+              <p className="label-caps">Pass rate</p>
+              <p className="mt-2 text-2xl font-medium tabular-nums">
+                {formatDelta(candidate.deltas.passRate)}
+              </p>
+            </div>
+            <div className="bg-muted/40 px-3 py-4">
+              <p className="label-caps">Mean score</p>
+              <p className="mt-2 text-2xl font-medium tabular-nums">
+                {formatDelta(candidate.deltas.meanScore)}
+              </p>
+            </div>
+            <div className="bg-muted/40 px-3 py-4">
+              <p className="label-caps">Duration</p>
+              <p className="mt-2 text-2xl font-medium tabular-nums">
+                {candidate.deltas.durationMs === null
+                  ? "—"
+                  : `${Math.round(candidate.deltas.durationMs)}ms`}
+              </p>
+            </div>
+            <div className="bg-muted/40 px-3 py-4">
+              <p className="label-caps">Cost</p>
+              <p className="mt-2 text-2xl font-medium tabular-nums">
+                {candidate.deltas.costUsd === null
+                  ? "—"
+                  : `$${candidate.deltas.costUsd.toFixed(4)}`}
+              </p>
+            </div>
+          </div>
+
+          {candidate.warnings.length > 0 ? (
+            <ul className="space-y-1 text-xs text-amber-600 dark:text-amber-400">
+              {candidate.warnings.map((warning) => (
+                <li key={warning}>{warning.replaceAll("_", " ")}</li>
+              ))}
+            </ul>
+          ) : null}
+
+          <div>
+            <h4 className="font-display text-xl tracking-tight">Per evaluator</h4>
+            <div className="mt-3 overflow-x-auto border-y border-foreground/10">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-foreground/10">
+                    <th className="label-caps py-2 pr-4 font-normal">Evaluator</th>
+                    <th className="label-caps py-2 pr-4 font-normal">Baseline pass</th>
+                    <th className="label-caps py-2 pr-4 font-normal">Candidate pass</th>
+                    <th className="label-caps py-2 pr-4 font-normal">Δ mean</th>
+                    <th className="label-caps py-2 font-normal">I / R / U</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {candidate.evaluators.map((evaluator) => (
+                    <tr key={evaluator.evaluatorId} className="border-b border-foreground/5">
+                      <td className="py-2 pr-4">
+                        {evaluator.name}
+                        <span className="ml-2 font-mono text-xs text-muted-foreground">
+                          {evaluator.kind}
+                        </span>
+                        {evaluator.warning ? (
+                          <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">
+                            {evaluator.warning.replaceAll("_", " ")}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {evaluator.baseline.passRate === null
+                          ? "—"
+                          : percent(evaluator.baseline.passRate)}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {evaluator.candidate.passRate === null
+                          ? "—"
+                          : percent(evaluator.candidate.passRate)}
+                      </td>
+                      <td className="py-2 pr-4 tabular-nums">
+                        {formatDelta(evaluator.delta.meanScore)}
+                      </td>
+                      <td className="py-2 tabular-nums">
+                        {evaluator.improved} / {evaluator.regressed} / {evaluator.unchanged}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-baseline justify-between">
+              <h4 className="font-display text-xl tracking-tight">Test cases</h4>
+              <p className="label-caps">{candidate.tasks.items.length} shown</p>
+            </div>
+            <ul className="mt-3 divide-y divide-foreground/10 border-y border-foreground/10">
+              {candidate.tasks.items.map((task) => (
+                <li key={task.externalId} className="flex flex-wrap items-center gap-4 px-2 py-3">
+                  <span className="font-mono text-xs">{task.externalId}</span>
+                  <StatusBadge status={task.verdict} />
+                  <span className="font-mono text-xs text-muted-foreground">
+                    base{" "}
+                    {task.baseline.passed === null ? "—" : task.baseline.passed ? "pass" : "fail"}
+                    {task.baseline.score === null ? "" : ` (${task.baseline.score.toFixed(2)})`}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    cand{" "}
+                    {task.candidate.passed === null ? "—" : task.candidate.passed ? "pass" : "fail"}
+                    {task.candidate.score === null ? "" : ` (${task.candidate.score.toFixed(2)})`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {candidate.tasks.nextCursor !== null || cursor > 0 ? (
+              <div className="mt-4 flex justify-center gap-2">
+                <Button
+                  variant="outline"
+                  disabled={cursor === 0}
+                  onClick={() => setCursor(Math.max(0, cursor - 50))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={candidate.tasks.nextCursor === null}
+                  onClick={() => setCursor(candidate.tasks.nextCursor ?? cursor)}
+                >
+                  Next
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : run ? (
+        <p className="text-sm text-muted-foreground">No comparison data returned.</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Choose a baseline and candidates, then compare.
+        </p>
+      )}
+    </section>
+  );
+}
