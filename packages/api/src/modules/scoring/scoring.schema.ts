@@ -4,6 +4,8 @@ export const metricsInput = z.object({ experimentId: z.uuid() });
 
 export const evaluatorMetricsOutput = z.object({
   evaluatorVersionId: z.uuid(),
+  evaluatorName: z.string(),
+  version: z.number().int(),
   kind: z.string(),
   evaluated: z.number().int(),
   scored: z.number().int(),

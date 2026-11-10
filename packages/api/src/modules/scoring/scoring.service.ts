@@ -64,6 +64,8 @@ export async function getExperimentMetrics(ctx: Context, userId: string, experim
     await ctx.db.execute(sql`
       select r.evaluator_version_id,
              v.kind,
+             v.version as evaluator_version,
+             e.name as evaluator_name,
              count(*)::int as evaluated,
              count(*) filter (where r.status = 'succeeded')::int as scored,
              count(*) filter (where r.passed)::int as passed,
@@ -73,9 +75,10 @@ export async function getExperimentMetrics(ctx: Context, userId: string, experim
       from evaluator_results r
       join evaluation_tasks t on t.id = r.task_id
       join evaluator_versions v on v.id = r.evaluator_version_id
+      join evaluators e on e.id = v.evaluator_id
       where t.experiment_id = ${experimentId}::uuid
-      group by r.evaluator_version_id, v.kind
-      order by v.kind
+      group by r.evaluator_version_id, v.kind, v.version, e.name
+      order by e.name, v.version desc
     `),
   );
 
@@ -92,6 +95,8 @@ export async function getExperimentMetrics(ctx: Context, userId: string, experim
     passRate: evaluated > 0 ? passed / evaluated : null,
     evaluators: evaluators.map((row) => ({
       evaluatorVersionId: String(row.evaluator_version_id),
+      evaluatorName: String(row.evaluator_name),
+      version: Number(row.evaluator_version),
       kind: String(row.kind),
       evaluated: Number(row.evaluated),
       scored: Number(row.scored),
