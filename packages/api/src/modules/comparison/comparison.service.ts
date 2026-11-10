@@ -1,6 +1,11 @@
 import { TRPCError } from "@trpc/server";
 import { desc, eq, inArray, sql } from "drizzle-orm";
-import { experimentsTable } from "@hornet/db/schema";
+import {
+  agentsTable,
+  agentVersionsTable,
+  datasetVersionsTable,
+  experimentsTable,
+} from "@hornet/db/schema";
 import type { Database } from "@hornet/db";
 import { requireProjectRole } from "../../lib/project-access";
 import type { Context } from "../../trpc/context";
@@ -16,6 +21,8 @@ type ExperimentSummary = {
   datasetVersionId: string;
   agentVersionId: string;
   completedAt: string | null;
+  agentVersion: { id: string; version: number; agentId: string; agentName: string };
+  datasetVersion: { id: string; version: number };
 };
 
 type TaskRow = {
@@ -64,8 +71,15 @@ async function loadExperiments(db: Database, ids: string[]) {
       datasetVersionId: experimentsTable.datasetVersionId,
       agentVersionId: experimentsTable.agentVersionId,
       completedAt: experimentsTable.completedAt,
+      agentVersionNumber: agentVersionsTable.version,
+      agentId: agentsTable.id,
+      agentName: agentsTable.name,
+      datasetVersionNumber: datasetVersionsTable.version,
     })
     .from(experimentsTable)
+    .innerJoin(agentVersionsTable, eq(agentVersionsTable.id, experimentsTable.agentVersionId))
+    .innerJoin(agentsTable, eq(agentsTable.id, agentVersionsTable.agentId))
+    .innerJoin(datasetVersionsTable, eq(datasetVersionsTable.id, experimentsTable.datasetVersionId))
     .where(inArray(experimentsTable.id, ids));
 }
 
@@ -77,6 +91,16 @@ function summaryOf(row: Awaited<ReturnType<typeof loadExperiments>>[number]): Ex
     datasetVersionId: row.datasetVersionId,
     agentVersionId: row.agentVersionId,
     completedAt: row.completedAt?.toISOString() ?? null,
+    agentVersion: {
+      id: row.agentVersionId,
+      version: row.agentVersionNumber,
+      agentId: row.agentId,
+      agentName: row.agentName,
+    },
+    datasetVersion: {
+      id: row.datasetVersionId,
+      version: row.datasetVersionNumber,
+    },
   };
 }
 
@@ -520,20 +544,21 @@ export async function listComparableExperiments(ctx: Context, userId: string, pr
       id: experimentsTable.id,
       name: experimentsTable.name,
       status: experimentsTable.status,
+      projectId: experimentsTable.projectId,
       datasetVersionId: experimentsTable.datasetVersionId,
       agentVersionId: experimentsTable.agentVersionId,
       completedAt: experimentsTable.completedAt,
+      agentVersionNumber: agentVersionsTable.version,
+      agentId: agentsTable.id,
+      agentName: agentsTable.name,
+      datasetVersionNumber: datasetVersionsTable.version,
     })
     .from(experimentsTable)
+    .innerJoin(agentVersionsTable, eq(agentVersionsTable.id, experimentsTable.agentVersionId))
+    .innerJoin(agentsTable, eq(agentsTable.id, agentVersionsTable.agentId))
+    .innerJoin(datasetVersionsTable, eq(datasetVersionsTable.id, experimentsTable.datasetVersionId))
     .where(eq(experimentsTable.projectId, projectId))
     .orderBy(desc(experimentsTable.createdAt));
 
-  return rows
-    .filter((row) => TERMINAL.includes(row.status as never))
-    .map((row) =>
-      summaryOf({
-        ...row,
-        projectId,
-      }),
-    );
+  return rows.filter((row) => TERMINAL.includes(row.status as never)).map((row) => summaryOf(row));
 }

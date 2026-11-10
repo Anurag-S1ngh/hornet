@@ -28,6 +28,16 @@ const experimentSummaryOutput = z.object({
   datasetVersionId: z.uuid(),
   agentVersionId: z.uuid(),
   completedAt: z.iso.datetime().nullable(),
+  agentVersion: z.object({
+    id: z.uuid(),
+    version: z.number().int(),
+    agentId: z.uuid(),
+    agentName: z.string(),
+  }),
+  datasetVersion: z.object({
+    id: z.uuid(),
+    version: z.number().int(),
+  }),
 });
 
 export const comparableExperimentsOutput = z.array(experimentSummaryOutput);
