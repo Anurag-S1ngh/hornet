@@ -121,6 +121,8 @@ Results are exposed through `experiments.metrics` (per-evaluator aggregates and 
 
 `experiments.compare` takes a baseline experiment and up to five candidates, and returns per-candidate regressions, improvements, evaluator deltas, duration, and cost. `experiments.comparable` lists terminal experiments in a project for pickers.
 
+`agents.versionRuns` lists every agent version with its latest terminal experiment (or `null`). `experiments.compareVersions` uses it to compare versions directly: by default the baseline is the previous version with a run and candidates are newer versions; pass `baselineVersionId` and `candidateVersionIds` to override. The response includes a `selection` block naming the resolved experiments.
+
 Matching rules:
 
 - test cases are paired by `dataset_items.external_id`, so dataset versions can differ;
