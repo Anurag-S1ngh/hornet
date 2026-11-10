@@ -3,7 +3,6 @@
 import { Button } from "@hornet/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
-import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -14,36 +13,7 @@ import { useTRPC } from "@/utils/trpc";
 
 import { ModeToggle } from "./mode-toggle";
 
-const navItems = [{ href: "/dashboard", label: "Overview", exact: true }] as const;
-
-type NavItem = { href: string; label: string; exact: boolean };
-
-function NavLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
-  return (
-    <ul className="mt-3 space-y-0.5">
-      {items.map((item) => {
-        const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-
-        return (
-          <li key={item.href}>
-            <Link
-              href={item.href as Route}
-              aria-current={active ? "page" : undefined}
-              className={`flex items-center justify-between px-2 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-signal ${
-                active
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-              }`}
-            >
-              {item.label}
-              {active ? <span className="size-1.5 bg-signal" aria-hidden /> : null}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+const navItems = [{ href: "/dashboard", label: "Overview" }] as const;
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const trpc = useTRPC();
@@ -53,46 +23,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const session = useQuery(trpc.auth.session.queryOptions());
   const logout = useMutation(trpc.auth.logout.mutationOptions());
-
-  const projectMatch = pathname.match(/^\/p\/([^/]+)/);
-  const workspaceMatch = pathname.match(/^\/w\/([^/]+)/);
-  const projectId = projectMatch?.[1];
-  const workspaceId = workspaceMatch?.[1];
-
-  const project = useQuery(
-    trpc.projects.get.queryOptions({ id: projectId ?? "" }, { enabled: Boolean(projectId) }),
-  );
-  const directWorkspace = useQuery(
-    trpc.workspaces.get.queryOptions({ id: workspaceId ?? "" }, { enabled: Boolean(workspaceId) }),
-  );
-  const projectWorkspace = useQuery(
-    trpc.workspaces.get.queryOptions(
-      { id: project.data?.workspaceId ?? "" },
-      { enabled: Boolean(project.data?.workspaceId) },
-    ),
-  );
-  const activeWorkspace = directWorkspace.data ?? projectWorkspace.data;
-
-  const workspaceNav: NavItem[] = [...navItems];
-  if (activeWorkspace) {
-    workspaceNav.push({
-      href: `/w/${activeWorkspace.id}`,
-      label: activeWorkspace.name,
-      exact: false,
-    });
-  } else if (workspaceId) {
-    workspaceNav.push({ href: `/w/${workspaceId}`, label: "Workspace", exact: false });
-  }
-
-  const projectNav: NavItem[] = projectId
-    ? [
-        { href: `/p/${projectId}`, label: "Datasets", exact: true },
-        { href: `/p/${projectId}/agents`, label: "Agents", exact: false },
-        { href: `/p/${projectId}/evaluators`, label: "Evaluators", exact: false },
-        { href: `/p/${projectId}/experiments`, label: "Experiments", exact: false },
-        { href: `/p/${projectId}/compare`, label: "Compare", exact: false },
-      ]
-    : [];
 
   useEffect(() => {
     if (!session.isLoading && !session.data) {
@@ -130,21 +60,31 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <div className="flex-1 space-y-7 overflow-y-auto px-3 py-6">
-          <nav aria-label="Workspace">
-            <p className="label-caps px-2 text-sidebar-foreground/50">Workspace</p>
-            <NavLinks items={workspaceNav} pathname={pathname} />
-          </nav>
+        <nav className="flex-1 px-3 py-6">
+          <p className="label-caps px-2 text-sidebar-foreground/50">Workspace</p>
+          <ul className="mt-3 space-y-0.5">
+            {navItems.map((item) => {
+              const active = pathname === item.href;
 
-          {projectId ? (
-            <nav aria-label="Project">
-              <p className="label-caps truncate px-2 text-sidebar-foreground/50">
-                {project.data?.name ?? "Project"}
-              </p>
-              <NavLinks items={projectNav} pathname={pathname} />
-            </nav>
-          ) : null}
-        </div>
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center justify-between px-2 py-2 text-sm transition-colors ${
+                      active
+                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                    }`}
+                  >
+                    {item.label}
+                    {active ? <span className="size-1.5 bg-signal" aria-hidden /> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
 
         <div className="border-t border-sidebar-border px-3 py-4">
           <p className="truncate px-2 font-mono text-xs text-sidebar-foreground/60">
