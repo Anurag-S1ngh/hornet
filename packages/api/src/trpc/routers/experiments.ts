@@ -13,6 +13,16 @@ import {
   startExperiment,
 } from "../../modules/execution/dispatcher.service";
 import {
+  compareExperimentsInput,
+  compareExperimentsOutput,
+  comparableExperimentsInput,
+  comparableExperimentsOutput,
+} from "../../modules/comparison/comparison.schema";
+import {
+  compareExperiments,
+  listComparableExperiments,
+} from "../../modules/comparison/comparison.service";
+import {
   executionProgressOutput,
   taskListInput,
   taskListOutput,
@@ -86,4 +96,12 @@ export const experimentsRouter = router({
     .input(resultsInput)
     .output(resultsOutput)
     .query(({ ctx, input }) => listExperimentResults(ctx, ctx.user.id, input)),
+  compare: protectedProcedure
+    .input(compareExperimentsInput)
+    .output(compareExperimentsOutput)
+    .query(({ ctx, input }) => compareExperiments(ctx, ctx.user.id, input)),
+  comparable: protectedProcedure
+    .input(comparableExperimentsInput)
+    .output(comparableExperimentsOutput)
+    .query(({ ctx, input }) => listComparableExperiments(ctx, ctx.user.id, input.projectId)),
 });
