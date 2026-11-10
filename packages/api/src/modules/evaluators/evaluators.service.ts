@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { desc, eq, max } from "drizzle-orm";
+import { asc, desc, eq, max } from "drizzle-orm";
 import { evaluatorsTable, evaluatorVersionsTable } from "@hornet/db/schema";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
@@ -224,4 +224,33 @@ export async function listEvaluatorVersions(ctx: Context, userId: string, evalua
     .orderBy(desc(evaluatorVersionsTable.version));
 
   return versions.map(toVersionOutput);
+}
+
+export async function listProjectEvaluatorVersions(
+  ctx: Context,
+  userId: string,
+  projectId: string,
+) {
+  await requireProjectRole(ctx, userId, projectId);
+
+  const rows = await ctx.db
+    .select({
+      id: evaluatorVersionsTable.id,
+      evaluatorId: evaluatorVersionsTable.evaluatorId,
+      evaluatorName: evaluatorsTable.name,
+      version: evaluatorVersionsTable.version,
+      kind: evaluatorVersionsTable.kind,
+      config: evaluatorVersionsTable.config,
+      createdAt: evaluatorVersionsTable.createdAt,
+    })
+    .from(evaluatorVersionsTable)
+    .innerJoin(evaluatorsTable, eq(evaluatorsTable.id, evaluatorVersionsTable.evaluatorId))
+    .where(eq(evaluatorsTable.projectId, projectId))
+    .orderBy(asc(evaluatorsTable.name), desc(evaluatorVersionsTable.version));
+
+  return rows.map((row) => ({
+    ...row,
+    config: row.config as Record<string, unknown>,
+    createdAt: row.createdAt.toISOString(),
+  }));
 }

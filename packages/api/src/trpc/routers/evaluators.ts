@@ -5,6 +5,7 @@ import {
   getEvaluator,
   listEvaluators,
   listEvaluatorVersions,
+  listProjectEvaluatorVersions,
   updateEvaluator,
 } from "../../modules/evaluators/evaluators.service";
 import {
@@ -16,6 +17,7 @@ import {
   evaluatorVersionListOutput,
   evaluatorVersionOutput,
   evaluatorVersionsInput,
+  projectEvaluatorVersionListOutput,
   projectEvaluatorsInput,
   updateEvaluatorInput,
 } from "../../modules/evaluators/evaluators.schema";
@@ -52,4 +54,8 @@ export const evaluatorsRouter = router({
     .input(evaluatorVersionsInput)
     .output(evaluatorVersionListOutput)
     .query(({ ctx, input }) => listEvaluatorVersions(ctx, ctx.user.id, input.evaluatorId)),
+  listProjectVersions: protectedProcedure
+    .input(projectEvaluatorsInput)
+    .output(projectEvaluatorVersionListOutput)
+    .query(({ ctx, input }) => listProjectEvaluatorVersions(ctx, ctx.user.id, input.projectId)),
 });

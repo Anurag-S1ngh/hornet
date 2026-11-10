@@ -54,6 +54,18 @@ export const evaluatorVersionOutput = z.object({
 
 export const evaluatorVersionListOutput = z.array(evaluatorVersionOutput);
 
+export const projectEvaluatorVersionOutput = z.object({
+  id: z.uuid(),
+  evaluatorId: z.uuid(),
+  evaluatorName: z.string(),
+  version: z.number().int(),
+  kind: z.string(),
+  config: z.record(z.string(), z.unknown()),
+  createdAt: z.iso.datetime(),
+});
+
+export const projectEvaluatorVersionListOutput = z.array(projectEvaluatorVersionOutput);
+
 export type CreateEvaluatorInput = z.infer<typeof createEvaluatorInput>;
 export type UpdateEvaluatorInput = z.infer<typeof updateEvaluatorInput>;
 export type CreateEvaluatorVersionInput = z.infer<typeof createEvaluatorVersionInput>;
