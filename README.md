@@ -117,6 +117,21 @@ Scoring runs inside the worker after the agent output is stored. The lease is ex
 
 Results are exposed through `experiments.metrics` (per-evaluator aggregates and task pass rate) and `experiments.results` (keyset-paginated per-task results). Available kinds are listed by `evaluatorKinds.list`. Setting `is_active = false` blocks new versions of a kind; existing versions keep scoring.
 
+## Comparing Experiments
+
+`experiments.compare` takes a baseline experiment and up to five candidates, and returns per-candidate regressions, improvements, evaluator deltas, duration, and cost. `experiments.comparable` lists terminal experiments in a project for pickers.
+
+Matching rules:
+
+- test cases are paired by `dataset_items.external_id`, so dataset versions can differ;
+- evaluators are paired by `evaluators.id`, so a new evaluator version still compares;
+- tasks missing on one side are counted separately and excluded from deltas;
+- evaluator infrastructure failures are excluded from score math.
+
+Each task is classified as `improved`, `regressed`, or `unchanged`. A pass/fail flip dominates; otherwise the score delta must cross `minScoreDelta` (default `0.05`). An experiment verdict is `regressed` if any evaluator regresses, `improved` only when the pass rate improves and no evaluator regresses, and `inconclusive` below `minSampleSize` (default `20`).
+
+Cost is read from `evaluation_tasks.usage.costUsd`; tokens from `usage.total_tokens`. Both report `null` unless every compared task provides the field. Duration uses task start and finish timestamps.
+
 ## Git Hooks and Formatting
 
 - Initialize hooks: `bun run prepare`
