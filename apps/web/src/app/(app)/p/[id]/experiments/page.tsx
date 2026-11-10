@@ -389,8 +389,8 @@ export default function ExperimentsPage() {
                   href={`/p/${project.id}/experiments/${experiment.id}` as Route}
                   className="min-w-0 flex-1"
                 >
-                  <div className="flex items-center gap-3">
-                    <p className="truncate font-display text-xl tracking-tight">
+                  <div className="flex items-start gap-3">
+                    <p className="min-w-0 flex-1 break-words font-display text-xl tracking-tight">
                       {experiment.name}
                     </p>
                     <StatusBadge status={experiment.status} />

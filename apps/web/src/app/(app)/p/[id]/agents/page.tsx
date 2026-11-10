@@ -67,7 +67,7 @@ function AgentRow({
     <li className="px-2 py-5">
       <div className="flex items-center justify-between gap-6">
         <div className="min-w-0">
-          <p className="truncate font-display text-xl tracking-tight">{agent.name}</p>
+          <p className="break-words font-display text-xl tracking-tight">{agent.name}</p>
           <p className="mt-1 truncate text-sm text-muted-foreground">
             {agent.description ?? "No description"}
           </p>

@@ -473,7 +473,7 @@ export default function ComparePage() {
                       Δ mean
                     </th>
                     <th scope="col" className="label-caps py-2 font-normal">
-                      I / R / U
+                      Improved / Regressed / Unchanged
                     </th>
                   </tr>
                 </thead>
