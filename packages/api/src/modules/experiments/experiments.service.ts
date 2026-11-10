@@ -154,8 +154,18 @@ async function findExperiment(ctx: Context, experimentId: string) {
 
 async function readEvaluators(ctx: Context, experimentId: string) {
   return ctx.db
-    .select(evaluatorColumns)
+    .select({
+      ...evaluatorColumns,
+      evaluatorName: evaluatorsTable.name,
+      evaluatorVersion: evaluatorVersionsTable.version,
+      kind: evaluatorVersionsTable.kind,
+    })
     .from(experimentEvaluatorsTable)
+    .innerJoin(
+      evaluatorVersionsTable,
+      eq(evaluatorVersionsTable.id, experimentEvaluatorsTable.evaluatorVersionId),
+    )
+    .innerJoin(evaluatorsTable, eq(evaluatorsTable.id, evaluatorVersionsTable.evaluatorId))
     .where(eq(experimentEvaluatorsTable.experimentId, experimentId))
     .orderBy(asc(experimentEvaluatorsTable.position));
 }
@@ -237,7 +247,33 @@ export async function getExperiment(ctx: Context, userId: string, experimentId: 
 
   const evaluators = await readEvaluators(ctx, experimentId);
 
-  return { ...toExperimentOutput(experiment), evaluators };
+  const [versions] = await ctx.db
+    .select({
+      agentVersion: agentVersionsTable.version,
+      agentName: agentsTable.name,
+      datasetVersion: datasetVersionsTable.version,
+    })
+    .from(experimentsTable)
+    .innerJoin(agentVersionsTable, eq(agentVersionsTable.id, experimentsTable.agentVersionId))
+    .innerJoin(agentsTable, eq(agentsTable.id, agentVersionsTable.agentId))
+    .innerJoin(datasetVersionsTable, eq(datasetVersionsTable.id, experimentsTable.datasetVersionId))
+    .where(eq(experimentsTable.id, experimentId))
+    .limit(1);
+
+  return {
+    ...toExperimentOutput(experiment),
+    evaluators,
+    agentVersion: versions
+      ? {
+          id: experiment.agentVersionId,
+          version: versions.agentVersion,
+          agentName: versions.agentName,
+        }
+      : null,
+    datasetVersion: versions
+      ? { id: experiment.datasetVersionId, version: versions.datasetVersion }
+      : null,
+  };
 }
 
 export async function updateExperiment(ctx: Context, userId: string, input: UpdateExperimentInput) {

@@ -48,6 +48,9 @@ export const projectExperimentsInput = z.object({ projectId: z.uuid() });
 export const experimentEvaluatorOutput = z.object({
   id: z.uuid(),
   evaluatorVersionId: z.uuid(),
+  evaluatorName: z.string(),
+  evaluatorVersion: z.number().int(),
+  kind: z.string(),
   position: z.number().int(),
   threshold: z.number(),
 });
@@ -70,6 +73,19 @@ export const experimentOutput = z.object({
 
 export const experimentDetailOutput = experimentOutput.extend({
   evaluators: z.array(experimentEvaluatorOutput),
+  agentVersion: z
+    .object({
+      id: z.uuid(),
+      version: z.number().int(),
+      agentName: z.string(),
+    })
+    .nullable(),
+  datasetVersion: z
+    .object({
+      id: z.uuid(),
+      version: z.number().int(),
+    })
+    .nullable(),
 });
 
 export const experimentListOutput = z.array(experimentOutput);
