@@ -20,6 +20,11 @@ import {
   updateAgentInput,
 } from "../../modules/agents/agents.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
+import {
+  agentVersionRunsInput,
+  agentVersionRunsOutput,
+} from "../../modules/comparison/version-comparison.schema";
+import { listAgentVersionRuns } from "../../modules/comparison/version-comparison.service";
 import { router } from "../init";
 import { protectedProcedure } from "../middleware/auth";
 
@@ -52,4 +57,8 @@ export const agentsRouter = router({
     .input(agentVersionsInput)
     .output(agentVersionListOutput)
     .query(({ ctx, input }) => listAgentVersions(ctx, ctx.user.id, input.agentId)),
+  versionRuns: protectedProcedure
+    .input(agentVersionRunsInput)
+    .output(agentVersionRunsOutput)
+    .query(({ ctx, input }) => listAgentVersionRuns(ctx, ctx.user.id, input.id)),
 });

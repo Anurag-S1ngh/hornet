@@ -23,6 +23,11 @@ import {
   listComparableExperiments,
 } from "../../modules/comparison/comparison.service";
 import {
+  compareVersionsInput,
+  compareVersionsOutput,
+} from "../../modules/comparison/version-comparison.schema";
+import { compareAgentVersions } from "../../modules/comparison/version-comparison.service";
+import {
   executionProgressOutput,
   taskListInput,
   taskListOutput,
@@ -104,4 +109,8 @@ export const experimentsRouter = router({
     .input(comparableExperimentsInput)
     .output(comparableExperimentsOutput)
     .query(({ ctx, input }) => listComparableExperiments(ctx, ctx.user.id, input.projectId)),
+  compareVersions: protectedProcedure
+    .input(compareVersionsInput)
+    .output(compareVersionsOutput)
+    .query(({ ctx, input }) => compareAgentVersions(ctx, ctx.user.id, input)),
 });
