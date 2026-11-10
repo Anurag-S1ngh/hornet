@@ -6,7 +6,7 @@ import { ArrowLeft, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useProject } from "@/components/project-context";
@@ -26,7 +26,17 @@ export default function ExperimentDetailPage() {
 
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const experiment = useQuery(trpc.experiments.get.queryOptions({ id: experimentId }));
+  const experiment = useQuery(
+    trpc.experiments.get.queryOptions(
+      { id: experimentId },
+      {
+        refetchInterval: (query) => {
+          const value = query.state.data?.status;
+          return value && ["completed", "failed", "cancelled"].includes(value) ? false : 2000;
+        },
+      },
+    ),
+  );
   const status = experiment.data?.status;
   const live = status === "running" || status === "cancelling";
 
@@ -45,7 +55,10 @@ export default function ExperimentDetailPage() {
   const results = useInfiniteQuery(
     trpc.experiments.results.infiniteQueryOptions(
       { experimentId, limit: 20 },
-      { getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined },
+      {
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+        refetchInterval: live ? 5000 : false,
+      },
     ),
   );
 
@@ -53,6 +66,23 @@ export default function ExperimentDetailPage() {
   const cancel = useMutation(trpc.experiments.cancel.mutationOptions());
   const retryFailed = useMutation(trpc.experiments.retryFailed.mutationOptions());
   const remove = useMutation(trpc.experiments.delete.mutationOptions());
+
+  // final poll can land right after the last task; refresh once the run is terminal
+  useEffect(() => {
+    if (!status || !["completed", "failed", "cancelled"].includes(status)) {
+      return;
+    }
+
+    void queryClient.invalidateQueries({
+      queryKey: trpc.experiments.results.infiniteQueryKey({ experimentId, limit: 20 }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: trpc.experiments.metrics.queryKey({ experimentId }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: trpc.experiments.progress.queryKey({ id: experimentId }),
+    });
+  }, [status, queryClient, trpc, experimentId]);
 
   function refresh() {
     queryClient.invalidateQueries({
@@ -65,7 +95,7 @@ export default function ExperimentDetailPage() {
       queryKey: trpc.experiments.metrics.queryKey({ experimentId }),
     });
     queryClient.invalidateQueries({
-      queryKey: trpc.experiments.results.queryKey({ experimentId, limit: 20 }),
+      queryKey: trpc.experiments.results.infiniteQueryKey({ experimentId, limit: 20 }),
     });
     queryClient.invalidateQueries({
       queryKey: trpc.experiments.list.queryKey({ projectId }),
@@ -173,6 +203,12 @@ export default function ExperimentDetailPage() {
               <StatusBadge status={data.status} />
             </div>
             <p className="mt-2 font-mono text-xs text-muted-foreground">
+              {data.agentVersion
+                ? `agent ${data.agentVersion.agentName} v${data.agentVersion.version}`
+                : "agent —"}
+              {data.datasetVersion ? ` · dataset v${data.datasetVersion.version}` : " · dataset —"}
+            </p>
+            <p className="mt-1 font-mono text-xs text-muted-foreground">
               created {new Date(data.createdAt).toLocaleString()}
               {data.startedAt ? ` · started ${new Date(data.startedAt).toLocaleString()}` : ""}
               {data.completedAt ? ` · finished ${new Date(data.completedAt).toLocaleString()}` : ""}
@@ -226,6 +262,35 @@ export default function ExperimentDetailPage() {
         </div>
       </div>
 
+      <div>
+        <div className="flex items-baseline justify-between">
+          <h3 className="font-display text-xl tracking-tight">Evaluators</h3>
+          <p className="label-caps">{data.evaluators.length} attached</p>
+        </div>
+        {data.evaluators.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">No evaluators attached.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-foreground/10 border-y border-foreground/10">
+            {data.evaluators.map((evaluator) => (
+              <li
+                key={evaluator.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-2 py-3"
+              >
+                <span className="text-sm">
+                  {evaluator.evaluatorName}{" "}
+                  <span className="font-mono text-xs text-muted-foreground">
+                    v{evaluator.evaluatorVersion} · {evaluator.kind}
+                  </span>
+                </span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  threshold {evaluator.threshold}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-4">
         <div className={PARTIAL}>
           <p className="label-caps">Tasks</p>
@@ -244,11 +309,11 @@ export default function ExperimentDetailPage() {
           </p>
         </div>
         <div className={PARTIAL}>
-          <p className="label-caps">Pass rate</p>
+          <p className="label-caps">Task pass rate</p>
           <p className="mt-2 text-3xl font-medium tabular-nums">
-            {progress.data?.passRate === null || progress.data?.passRate === undefined
+            {metrics.data?.passRate === null || metrics.data?.passRate === undefined
               ? "—"
-              : `${Math.round(progress.data.passRate * 100)}%`}
+              : `${Math.round(metrics.data.passRate * 100)}%`}
           </p>
         </div>
       </div>
@@ -265,18 +330,35 @@ export default function ExperimentDetailPage() {
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-foreground/10">
-                  <th className="label-caps py-2 pr-4 font-normal">Evaluator</th>
-                  <th className="label-caps py-2 pr-4 font-normal">Scored</th>
-                  <th className="label-caps py-2 pr-4 font-normal">Passed</th>
-                  <th className="label-caps py-2 pr-4 font-normal">Failed</th>
-                  <th className="label-caps py-2 pr-4 font-normal">Skipped</th>
-                  <th className="label-caps py-2 font-normal">Mean</th>
+                  <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                    Evaluator
+                  </th>
+                  <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                    Scored
+                  </th>
+                  <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                    Passed
+                  </th>
+                  <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                    Failed
+                  </th>
+                  <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                    Skipped
+                  </th>
+                  <th scope="col" className="label-caps py-2 font-normal">
+                    Mean
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.data.evaluators.map((evaluator) => (
                   <tr key={evaluator.evaluatorVersionId} className="border-b border-foreground/5">
-                    <td className="py-2 pr-4 font-mono text-xs">{evaluator.kind}</td>
+                    <td className="py-2 pr-4 text-xs">
+                      {evaluator.evaluatorName}{" "}
+                      <span className="font-mono text-muted-foreground">
+                        v{evaluator.version} · {evaluator.kind}
+                      </span>
+                    </td>
                     <td className="py-2 pr-4 tabular-nums">{evaluator.scored}</td>
                     <td className="py-2 pr-4 tabular-nums">{evaluator.passed}</td>
                     <td className="py-2 pr-4 tabular-nums">{evaluator.failed}</td>

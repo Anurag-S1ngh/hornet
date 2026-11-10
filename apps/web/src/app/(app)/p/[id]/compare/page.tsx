@@ -39,6 +39,18 @@ function percent(value: number) {
   return `${Math.round(value * 100)}%`;
 }
 
+function formatCostDelta(value: number | null) {
+  if (value === null) return "—";
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}$${Math.abs(value).toFixed(4)}`;
+}
+
+function formatDurationDelta(value: number | null) {
+  if (value === null) return "—";
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${Math.round(Math.abs(value))}ms`;
+}
+
 export default function ComparePage() {
   const { project } = useProject();
   const trpc = useTRPC();
@@ -113,7 +125,10 @@ export default function ComparePage() {
   const result = run?.mode === "versions" ? versionComparison.data : experimentComparison.data;
   const loading =
     run?.mode === "versions" ? versionComparison.isLoading : experimentComparison.isLoading;
-  const candidate = result?.candidates[activeCandidate];
+  const activeIndex = result
+    ? Math.min(activeCandidate, Math.max(result.candidates.length - 1, 0))
+    : 0;
+  const candidate = result?.candidates[activeIndex];
   const availableExperiments = (comparable.data ?? []).filter(
     (experiment) => experiment.id !== baselineExperimentId,
   );
@@ -165,14 +180,22 @@ export default function ComparePage() {
         <Button
           size="sm"
           variant={mode === "experiments" ? "default" : "outline"}
-          onClick={() => setMode("experiments")}
+          onClick={() => {
+            setMode("experiments");
+            setRun(null);
+            setCursor(0);
+          }}
         >
           Experiments
         </Button>
         <Button
           size="sm"
           variant={mode === "versions" ? "default" : "outline"}
-          onClick={() => setMode("versions")}
+          onClick={() => {
+            setMode("versions");
+            setRun(null);
+            setCursor(0);
+          }}
         >
           Agent versions
         </Button>
@@ -269,7 +292,7 @@ export default function ComparePage() {
               </select>
             </div>
             <div className="space-y-2 sm:col-span-2">
-              <Label>Candidates (blank = all newer versions)</Label>
+              <Label>Candidates (blank = automatic)</Label>
               <div className="max-h-40 space-y-2 overflow-auto border border-foreground/10 p-3">
                 {runsWithExperiments.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Select an agent first.</p>
@@ -355,10 +378,8 @@ export default function ComparePage() {
           <div>
             <p className="label-caps">Comparison</p>
             <h3 className="mt-2 font-display text-2xl tracking-tight">
-              agent v{result.baseline.agentVersion.version} →{" "}
-              {candidate.experiment.agentVersion.version
-                ? `v${candidate.experiment.agentVersion.version}`
-                : candidate.experiment.name}
+              agent v{result.baseline.agentVersion.version} → v
+              {candidate.experiment.agentVersion.version}
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {result.baseline.name} → {candidate.experiment.name}
@@ -370,7 +391,8 @@ export default function ComparePage() {
               <Button
                 key={entry.experiment.id}
                 size="sm"
-                variant={index === activeCandidate ? "default" : "outline"}
+                variant={index === activeIndex ? "default" : "outline"}
+                aria-pressed={index === activeIndex}
                 onClick={() => {
                   setActiveCandidate(index);
                   setCursor(0);
@@ -401,7 +423,7 @@ export default function ComparePage() {
             <div className="bg-muted/40 px-3 py-4">
               <p className="label-caps">Pass rate</p>
               <p className="mt-2 text-2xl font-medium tabular-nums">
-                {formatDelta(candidate.deltas.passRate)}
+                {formatDelta(candidate.deltas.passRate * 100, 1)} pp
               </p>
             </div>
             <div className="bg-muted/40 px-3 py-4">
@@ -413,17 +435,13 @@ export default function ComparePage() {
             <div className="bg-muted/40 px-3 py-4">
               <p className="label-caps">Duration</p>
               <p className="mt-2 text-2xl font-medium tabular-nums">
-                {candidate.deltas.durationMs === null
-                  ? "—"
-                  : `${Math.round(candidate.deltas.durationMs)}ms`}
+                {formatDurationDelta(candidate.deltas.durationMs)}
               </p>
             </div>
             <div className="bg-muted/40 px-3 py-4">
               <p className="label-caps">Cost</p>
               <p className="mt-2 text-2xl font-medium tabular-nums">
-                {candidate.deltas.costUsd === null
-                  ? "—"
-                  : `$${candidate.deltas.costUsd.toFixed(4)}`}
+                {formatCostDelta(candidate.deltas.costUsd)}
               </p>
             </div>
           </div>
@@ -442,11 +460,21 @@ export default function ComparePage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-foreground/10">
-                    <th className="label-caps py-2 pr-4 font-normal">Evaluator</th>
-                    <th className="label-caps py-2 pr-4 font-normal">Baseline pass</th>
-                    <th className="label-caps py-2 pr-4 font-normal">Candidate pass</th>
-                    <th className="label-caps py-2 pr-4 font-normal">Δ mean</th>
-                    <th className="label-caps py-2 font-normal">I / R / U</th>
+                    <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                      Evaluator
+                    </th>
+                    <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                      Baseline pass
+                    </th>
+                    <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                      Candidate pass
+                    </th>
+                    <th scope="col" className="label-caps py-2 pr-4 font-normal">
+                      Δ mean
+                    </th>
+                    <th scope="col" className="label-caps py-2 font-normal">
+                      I / R / U
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

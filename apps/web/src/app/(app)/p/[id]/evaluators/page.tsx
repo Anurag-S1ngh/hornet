@@ -196,7 +196,10 @@ function EvaluatorRow({
                 hint="Validated against the kind schema when saved."
               />
               <div className="flex justify-end">
-                <Button type="submit" disabled={createVersion.isPending}>
+                <Button
+                  type="submit"
+                  disabled={createVersion.isPending || !kind || !parseJson(config).ok}
+                >
                   {createVersion.isPending ? "Creating..." : "Create version"}
                 </Button>
               </div>

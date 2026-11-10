@@ -38,7 +38,9 @@ export default function ExperimentsPage() {
   const [timeoutMs, setTimeoutMs] = useState("30000");
   const [maxRetries, setMaxRetries] = useState("2");
 
-  const experiments = useQuery(trpc.experiments.list.queryOptions({ projectId: project.id }));
+  const experiments = useQuery(
+    trpc.experiments.list.queryOptions({ projectId: project.id }, { refetchInterval: 5000 }),
+  );
   const datasets = useQuery(trpc.datasets.list.queryOptions({ projectId: project.id }));
   const datasetVersions = useQuery(
     trpc.datasets.listVersions.queryOptions({ datasetId }, { enabled: Boolean(datasetId) }),
@@ -96,9 +98,9 @@ export default function ExperimentsPage() {
         name,
         datasetVersionId,
         agentVersionId,
-        concurrencyLimit: Number(concurrency) || 10,
-        timeoutMs: Number(timeoutMs) || 30000,
-        maxRetries: Number(maxRetries) || 0,
+        concurrencyLimit: Math.max(1, Number(concurrency) || 10),
+        timeoutMs: Math.max(1, Number(timeoutMs) || 30000),
+        maxRetries: Math.max(0, Number(maxRetries) || 0),
         evaluators: selected.map((entry, position) => ({
           evaluatorVersionId: entry.id,
           position,
@@ -254,9 +256,11 @@ export default function ExperimentsPage() {
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div role="group" aria-labelledby="experiment-evaluators-label" className="space-y-3">
             <div className="flex items-baseline justify-between">
-              <p className="label-caps">Evaluators</p>
+              <p id="experiment-evaluators-label" className="label-caps">
+                Evaluators
+              </p>
               <p className="font-mono text-xs text-muted-foreground">{selected.length} selected</p>
             </div>
             {groupedVersions.size === 0 ? (

@@ -159,7 +159,7 @@ function AgentRow({
                 hint="Execution requires an endpoint. Headers are optional."
               />
               <div className="flex justify-end">
-                <Button type="submit" disabled={createVersion.isPending}>
+                <Button type="submit" disabled={createVersion.isPending || !parseJson(config).ok}>
                   {createVersion.isPending ? "Creating..." : "Create version"}
                 </Button>
               </div>
