@@ -1,0 +1,359 @@
+"use client";
+
+import { Button } from "@hornet/ui/components/button";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, RotateCcw, Square, Trash2 } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { useProject } from "@/components/project-context";
+import { StatusBadge } from "@/components/status-badge";
+import { useTRPC } from "@/utils/trpc";
+
+const PARTIAL = "bg-muted/40 px-3 py-4";
+
+export default function ExperimentDetailPage() {
+  const params = useParams<{ id: string; eid: string }>();
+  const projectId = params.id;
+  const experimentId = params.eid;
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const { canWrite } = useProject();
+
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const experiment = useQuery(trpc.experiments.get.queryOptions({ id: experimentId }));
+  const status = experiment.data?.status;
+  const live = status === "running" || status === "cancelling";
+
+  const progress = useQuery(
+    trpc.experiments.progress.queryOptions(
+      { id: experimentId },
+      { refetchInterval: live ? 2000 : false },
+    ),
+  );
+  const metrics = useQuery(
+    trpc.experiments.metrics.queryOptions(
+      { experimentId },
+      { refetchInterval: live ? 5000 : false },
+    ),
+  );
+  const results = useInfiniteQuery(
+    trpc.experiments.results.infiniteQueryOptions(
+      { experimentId, limit: 20 },
+      { getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined },
+    ),
+  );
+
+  const start = useMutation(trpc.experiments.start.mutationOptions());
+  const cancel = useMutation(trpc.experiments.cancel.mutationOptions());
+  const retryFailed = useMutation(trpc.experiments.retryFailed.mutationOptions());
+  const remove = useMutation(trpc.experiments.delete.mutationOptions());
+
+  function refresh() {
+    queryClient.invalidateQueries({
+      queryKey: trpc.experiments.get.queryKey({ id: experimentId }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: trpc.experiments.progress.queryKey({ id: experimentId }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: trpc.experiments.metrics.queryKey({ experimentId }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: trpc.experiments.results.queryKey({ experimentId, limit: 20 }),
+    });
+    queryClient.invalidateQueries({
+      queryKey: trpc.experiments.list.queryKey({ projectId }),
+    });
+  }
+
+  function handleStart() {
+    start.mutate(
+      { id: experimentId },
+      {
+        onSuccess: () => {
+          toast.success("Experiment started");
+          refresh();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  function handleCancel() {
+    cancel.mutate(
+      { id: experimentId },
+      {
+        onSuccess: () => {
+          toast.success("Cancellation requested");
+          refresh();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  function handleRetry() {
+    retryFailed.mutate(
+      { id: experimentId },
+      {
+        onSuccess: () => {
+          toast.success("Failed tasks requeued");
+          refresh();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  function handleDelete() {
+    remove.mutate(
+      { id: experimentId },
+      {
+        onSuccess: () => {
+          toast.success("Experiment deleted");
+          queryClient.invalidateQueries({
+            queryKey: trpc.experiments.list.queryKey({ projectId }),
+          });
+          router.push(`/p/${projectId}/experiments` as Route);
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
+  if (experiment.isLoading) {
+    return (
+      <div
+        className="h-64 animate-pulse bg-muted"
+        aria-busy="true"
+        aria-label="Loading experiment"
+      />
+    );
+  }
+
+  if (!experiment.data) {
+    return (
+      <div className="border border-foreground/10 bg-card p-8">
+        <h1 className="font-display text-3xl tracking-tight">Experiment not found</h1>
+        <Link
+          href={`/p/${projectId}/experiments` as Route}
+          className="label-caps mt-6 inline-flex items-center gap-2 text-foreground"
+        >
+          <ArrowLeft className="size-3" aria-hidden />
+          All experiments
+        </Link>
+      </div>
+    );
+  }
+
+  const data = experiment.data;
+  const pageCounts = progress.data?.counts;
+  const flatResults = results.data?.pages.flatMap((page) => page.items) ?? [];
+
+  return (
+    <section className="space-y-10">
+      <div>
+        <Link
+          href={`/p/${projectId}/experiments` as Route}
+          className="label-caps inline-flex items-center gap-2 text-muted-foreground transition-opacity hover:opacity-60"
+        >
+          <ArrowLeft className="size-3" aria-hidden />
+          All experiments
+        </Link>
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
+          <div>
+            <div className="flex items-center gap-3">
+              <h2 className="font-display text-3xl tracking-tight">{data.name}</h2>
+              <StatusBadge status={data.status} />
+            </div>
+            <p className="mt-2 font-mono text-xs text-muted-foreground">
+              created {new Date(data.createdAt).toLocaleString()}
+              {data.startedAt ? ` · started ${new Date(data.startedAt).toLocaleString()}` : ""}
+              {data.completedAt ? ` · finished ${new Date(data.completedAt).toLocaleString()}` : ""}
+            </p>
+            <p className="mt-2 font-mono text-xs text-muted-foreground">
+              concurrency {data.concurrencyLimit} · timeout {data.timeoutMs}ms · retries{" "}
+              {data.maxRetries}
+            </p>
+          </div>
+
+          {canWrite ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {data.status === "draft" ? (
+                <Button onClick={handleStart} disabled={start.isPending}>
+                  {start.isPending ? "Starting..." : "Start"}
+                </Button>
+              ) : null}
+              {live ? (
+                <Button variant="outline" onClick={handleCancel} disabled={cancel.isPending}>
+                  <Square data-icon="inline-start" />
+                  {cancel.isPending ? "Cancelling..." : "Cancel"}
+                </Button>
+              ) : null}
+              {["failed", "completed", "cancelled", "running"].includes(data.status) ? (
+                <Button variant="outline" onClick={handleRetry} disabled={retryFailed.isPending}>
+                  <RotateCcw data-icon="inline-start" />
+                  Retry failed
+                </Button>
+              ) : null}
+              {confirmDelete ? (
+                <>
+                  <Button variant="destructive" onClick={handleDelete} disabled={remove.isPending}>
+                    {remove.isPending ? "Deleting..." : "Confirm delete"}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Delete experiment"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-4">
+        <div className={PARTIAL}>
+          <p className="label-caps">Tasks</p>
+          <p className="mt-2 text-3xl font-medium tabular-nums">{progress.data?.total ?? 0}</p>
+        </div>
+        <div className={PARTIAL}>
+          <p className="label-caps">Pending</p>
+          <p className="mt-2 text-3xl font-medium tabular-nums">
+            {(pageCounts?.pending ?? 0) + (pageCounts?.queued ?? 0)}
+          </p>
+        </div>
+        <div className={PARTIAL}>
+          <p className="label-caps">Active</p>
+          <p className="mt-2 text-3xl font-medium tabular-nums">
+            {(pageCounts?.running ?? 0) + (pageCounts?.evaluating ?? 0)}
+          </p>
+        </div>
+        <div className={PARTIAL}>
+          <p className="label-caps">Pass rate</p>
+          <p className="mt-2 text-3xl font-medium tabular-nums">
+            {progress.data?.passRate === null || progress.data?.passRate === undefined
+              ? "—"
+              : `${Math.round(progress.data.passRate * 100)}%`}
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <div className="flex items-baseline justify-between">
+          <h3 className="font-display text-xl tracking-tight">Evaluator metrics</h3>
+          <p className="label-caps">
+            {metrics.data ? `${metrics.data.tasksEvaluated} scored` : "—"}
+          </p>
+        </div>
+        {metrics.data && metrics.data.evaluators.length > 0 ? (
+          <div className="mt-4 overflow-x-auto border-y border-foreground/10">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-foreground/10">
+                  <th className="label-caps py-2 pr-4 font-normal">Evaluator</th>
+                  <th className="label-caps py-2 pr-4 font-normal">Scored</th>
+                  <th className="label-caps py-2 pr-4 font-normal">Passed</th>
+                  <th className="label-caps py-2 pr-4 font-normal">Failed</th>
+                  <th className="label-caps py-2 pr-4 font-normal">Skipped</th>
+                  <th className="label-caps py-2 font-normal">Mean</th>
+                </tr>
+              </thead>
+              <tbody>
+                {metrics.data.evaluators.map((evaluator) => (
+                  <tr key={evaluator.evaluatorVersionId} className="border-b border-foreground/5">
+                    <td className="py-2 pr-4 font-mono text-xs">{evaluator.kind}</td>
+                    <td className="py-2 pr-4 tabular-nums">{evaluator.scored}</td>
+                    <td className="py-2 pr-4 tabular-nums">{evaluator.passed}</td>
+                    <td className="py-2 pr-4 tabular-nums">{evaluator.failed}</td>
+                    <td className="py-2 pr-4 tabular-nums">{evaluator.skipped}</td>
+                    <td className="py-2 tabular-nums">
+                      {evaluator.meanScore === null ? "—" : evaluator.meanScore.toFixed(3)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">No scores yet.</p>
+        )}
+      </div>
+
+      <div>
+        <div className="flex items-baseline justify-between">
+          <h3 className="font-display text-xl tracking-tight">Results</h3>
+          <p className="label-caps">{flatResults.length} loaded</p>
+        </div>
+
+        {results.isLoading ? (
+          <div
+            className="mt-4 h-24 animate-pulse bg-muted"
+            aria-busy="true"
+            aria-label="Loading results"
+          />
+        ) : flatResults.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">No task results yet.</p>
+        ) : (
+          <ul className="mt-4 divide-y divide-foreground/10 border-y border-foreground/10">
+            {flatResults.map((task) => (
+              <li key={task.id} className="px-2 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-xs">{task.externalId}</span>
+                    <StatusBadge status={task.status} />
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {task.passed === null ? "unscored" : task.passed ? "passed" : "failed"}
+                    </span>
+                  </div>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    attempts {task.attemptCount}
+                  </span>
+                </div>
+                {task.results.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {task.results.map((result) => (
+                      <span
+                        key={result.evaluatorVersionId}
+                        className="border border-foreground/10 px-2 py-1 font-mono text-xs"
+                        title={result.reason ?? undefined}
+                      >
+                        {result.kind}: {result.score === null ? "—" : result.score.toFixed(2)}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {results.hasNextPage ? (
+          <div className="mt-4 flex justify-center">
+            <Button
+              variant="outline"
+              onClick={() => results.fetchNextPage()}
+              disabled={results.isFetchingNextPage}
+            >
+              {results.isFetchingNextPage ? "Loading..." : "Load more"}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
