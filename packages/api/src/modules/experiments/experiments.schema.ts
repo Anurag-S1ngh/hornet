@@ -93,3 +93,20 @@ export const experimentListOutput = z.array(experimentOutput);
 export type CreateExperimentInput = z.infer<typeof createExperimentInput>;
 export type UpdateExperimentInput = z.infer<typeof updateExperimentInput>;
 export type ExperimentEvaluatorInput = z.infer<typeof experimentEvaluatorInput>;
+
+export const searchExperimentsInput = z.object({
+  projectId: z.uuid(),
+  query: z.string().trim().max(80).optional(),
+  status: experimentStatusSchema.optional(),
+  limit: z.number().int().min(1).max(100).default(20),
+  /** opaque cursor from the previous page's nextCursor */
+  cursor: z.string().max(200).nullish(),
+});
+
+export const experimentPageOutput = z.object({
+  items: z.array(experimentOutput),
+  nextCursor: z.string().nullable(),
+  total: z.number().int(),
+});
+
+export type SearchExperimentsInput = z.infer<typeof searchExperimentsInput>;

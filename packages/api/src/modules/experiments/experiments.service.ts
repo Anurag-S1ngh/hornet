@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, lt, or, type SQL } from "drizzle-orm";
 import {
   agentsTable,
   agentVersionsTable,
@@ -16,6 +16,7 @@ import type { Context } from "../../trpc/context";
 import type {
   CreateExperimentInput,
   ExperimentEvaluatorInput,
+  SearchExperimentsInput,
   UpdateExperimentInput,
 } from "./experiments.schema";
 
@@ -239,6 +240,66 @@ export async function listExperiments(ctx: Context, userId: string, projectId: s
     .orderBy(desc(experimentsTable.createdAt));
 
   return experiments.map(toExperimentOutput);
+}
+
+/** Cursor = createdAt and id of the last row, so pages stay stable while new runs are added. */
+function encodeCursor(row: { createdAt: Date; id: string }) {
+  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString("base64url");
+}
+
+function decodeCursor(cursor: string) {
+  const [at, id] = Buffer.from(cursor, "base64url").toString().split("|");
+  const createdAt = new Date(at ?? "");
+  if (!id || Number.isNaN(createdAt.getTime())) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid cursor" });
+  }
+  return { createdAt, id };
+}
+
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+export async function searchExperiments(
+  ctx: Context,
+  userId: string,
+  input: SearchExperimentsInput,
+) {
+  await requireProjectRole(ctx, userId, input.projectId);
+
+  const filters: SQL[] = [eq(experimentsTable.projectId, input.projectId)];
+  if (input.query) filters.push(ilike(experimentsTable.name, `%${escapeLike(input.query)}%`));
+  if (input.status) filters.push(eq(experimentsTable.status, input.status));
+
+  const page = [...filters];
+  if (input.cursor) {
+    const { createdAt, id } = decodeCursor(input.cursor);
+    page.push(
+      or(
+        lt(experimentsTable.createdAt, createdAt),
+        and(eq(experimentsTable.createdAt, createdAt), lt(experimentsTable.id, id)),
+      ) as SQL,
+    );
+  }
+
+  const [rows, [counted]] = await Promise.all([
+    ctx.db
+      .select(experimentColumns)
+      .from(experimentsTable)
+      .where(and(...page))
+      .orderBy(desc(experimentsTable.createdAt), desc(experimentsTable.id))
+      .limit(input.limit + 1),
+    ctx.db
+      .select({ total: count() })
+      .from(experimentsTable)
+      .where(and(...filters)),
+  ]);
+
+  const items = rows.slice(0, input.limit);
+  const last = items.at(-1);
+  return {
+    items: items.map(toExperimentOutput),
+    nextCursor: rows.length > input.limit && last ? encodeCursor(last) : null,
+    total: counted?.total ?? 0,
+  };
 }
 
 export async function getExperiment(ctx: Context, userId: string, experimentId: string) {

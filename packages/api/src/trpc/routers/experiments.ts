@@ -3,6 +3,7 @@ import {
   deleteExperiment,
   getExperiment,
   listExperiments,
+  searchExperiments,
   updateExperiment,
 } from "../../modules/experiments/experiments.service";
 import {
@@ -47,6 +48,8 @@ import {
   experimentDetailOutput,
   experimentIdInput,
   experimentListOutput,
+  experimentPageOutput,
+  searchExperimentsInput,
   experimentOutput,
   projectExperimentsInput,
   updateExperimentInput,
@@ -64,6 +67,10 @@ export const experimentsRouter = router({
     .input(projectExperimentsInput)
     .output(experimentListOutput)
     .query(({ ctx, input }) => listExperiments(ctx, ctx.actorId, input.projectId)),
+  search: projectProcedure
+    .input(searchExperimentsInput)
+    .output(experimentPageOutput)
+    .query(({ ctx, input }) => searchExperiments(ctx, ctx.actorId, input)),
   get: projectProcedure
     .input(experimentIdInput)
     .output(experimentDetailOutput)
