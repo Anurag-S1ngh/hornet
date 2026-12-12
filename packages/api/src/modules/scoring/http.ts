@@ -1,4 +1,5 @@
 import { assertPublicHost } from "../../lib/private-host";
+import { readTextCapped, ResponseTooLarge } from "../../lib/read-capped";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
@@ -71,9 +72,14 @@ export async function postJson(
     );
   }
 
-  const text = await response.text();
-  if (text.length > MAX_RESPONSE_BYTES) {
-    throw new HttpEvaluatorError("Response exceeded 5MB", false);
+  let text: string;
+  try {
+    text = await readTextCapped(response, MAX_RESPONSE_BYTES);
+  } catch (error) {
+    if (error instanceof ResponseTooLarge) {
+      throw new HttpEvaluatorError("Response exceeded 5MB", false);
+    }
+    throw new HttpEvaluatorError(error instanceof Error ? error.message : "Request failed", true);
   }
 
   try {

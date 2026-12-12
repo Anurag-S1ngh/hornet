@@ -1,4 +1,5 @@
 import { assertPublicHost } from "../../lib/private-host";
+import { readTextCapped, ResponseTooLarge } from "../../lib/read-capped";
 
 export type AgentConfig = {
   endpoint: string;
@@ -96,9 +97,18 @@ export async function callAgent(
     throw agentError(kind, `Agent returned ${response.status}`, response.status);
   }
 
-  const text = await response.text();
-  if (text.length > MAX_RESPONSE_BYTES) {
-    throw agentError("invalid_output", "Agent response exceeded 5MB");
+  let text: string;
+  try {
+    text = await readTextCapped(response, MAX_RESPONSE_BYTES);
+  } catch (error) {
+    if (error instanceof ResponseTooLarge) {
+      throw agentError("invalid_output", "Agent response exceeded 5MB");
+    }
+    // the connection dropped mid-body; worth retrying
+    throw agentError(
+      "network",
+      error instanceof Error ? error.message : "Agent response was cut off",
+    );
   }
 
   let body: unknown;
