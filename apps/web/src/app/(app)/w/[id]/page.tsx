@@ -4,13 +4,14 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, FolderGit2, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, FolderGit2, Pencil, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { EditDetailsForm } from "@/components/edit-details";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
@@ -24,12 +25,29 @@ export default function WorkspacePage() {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [editing, setEditing] = useState(false);
 
   const workspace = useQuery(trpc.workspaces.get.queryOptions({ id: workspaceId }));
   const projects = useQuery(trpc.projects.list.queryOptions({ workspaceId }));
   const createProject = useMutation(trpc.projects.create.mutationOptions());
   const deleteProject = useMutation(trpc.projects.delete.mutationOptions());
   const deleteWorkspace = useMutation(trpc.workspaces.delete.mutationOptions());
+  const updateWorkspace = useMutation(trpc.workspaces.update.mutationOptions());
+
+  function handleSaveWorkspace(changes: { name?: string; description?: string | null }) {
+    updateWorkspace.mutate(
+      { id: workspaceId, ...changes },
+      {
+        onSuccess: () => {
+          toast.success("Workspace updated");
+          setEditing(false);
+          void queryClient.invalidateQueries({ queryKey: trpc.workspaces.get.queryKey() });
+          void queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
 
   const canWrite = workspace.data?.role === "owner" || workspace.data?.role === "admin";
   const canDelete = workspace.data?.role === "owner";
@@ -124,28 +142,48 @@ export default function WorkspacePage() {
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           All workspaces
         </Link>
-        <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="label-caps text-brand-deep dark:text-brand">
-              {workspace.data.role} workspace
-            </p>
-            <h1 className="mt-3 break-words font-display text-5xl font-semibold leading-[0.98] tracking-[-0.055em] sm:text-6xl">
-              {workspace.data.name}
-            </h1>
-            <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
-              {workspace.data.description ??
-                "A shared home for your projects and evaluation assets."}
-            </p>
-          </div>
-          {canDelete ? (
-            <ConfirmDelete
-              name={workspace.data.name}
-              label="Delete workspace"
-              onConfirm={handleDeleteWorkspace}
-              pending={deleteWorkspace.isPending}
+        {editing ? (
+          <div className="form-panel mt-6 p-5 sm:p-6">
+            <EditDetailsForm
+              id="workspace-edit"
+              initial={workspace.data}
+              pending={updateWorkspace.isPending}
+              onSave={handleSaveWorkspace}
+              onCancel={() => setEditing(false)}
             />
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+              <p className="label-caps text-brand-deep dark:text-brand">
+                {workspace.data.role} workspace
+              </p>
+              <h1 className="mt-3 break-words font-display text-5xl font-semibold leading-[0.98] tracking-[-0.055em] sm:text-6xl">
+                {workspace.data.name}
+              </h1>
+              <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
+                {workspace.data.description ??
+                  "A shared home for your projects and evaluation assets."}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {canWrite ? (
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  <Pencil data-icon="inline-start" aria-hidden="true" />
+                  Edit details
+                </Button>
+              ) : null}
+              {canDelete ? (
+                <ConfirmDelete
+                  name={workspace.data.name}
+                  label="Delete workspace"
+                  onConfirm={handleDeleteWorkspace}
+                  pending={deleteWorkspace.isPending}
+                />
+              ) : null}
+            </div>
+          </div>
+        )}
         {deleteWorkspace.error ? (
           <p role="alert" className="mt-4 text-sm text-destructive">
             {deleteWorkspace.error.message}

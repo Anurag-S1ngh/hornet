@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@hornet/ui/components/button";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Bot,
@@ -10,10 +10,15 @@ import {
   FolderGit2,
   GitCompareArrows,
   ListChecks,
+  Pencil,
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { EditDetailsForm } from "@/components/edit-details";
 
 import { ProjectProvider } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError } from "@/components/ui-states";
@@ -34,6 +39,9 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
   const projectId = params.id;
   const pathname = usePathname();
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const updateProject = useMutation(trpc.projects.update.mutationOptions());
 
   const project = useQuery(trpc.projects.get.queryOptions({ id: projectId }));
   const workspace = useQuery(
@@ -76,6 +84,21 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
 
   const canWrite = workspace.data?.role === "owner" || workspace.data?.role === "admin";
 
+  function handleSave(changes: { name?: string; description?: string | null }) {
+    updateProject.mutate(
+      { id: projectId, ...changes },
+      {
+        onSuccess: () => {
+          toast.success("Project updated");
+          setEditing(false);
+          void queryClient.invalidateQueries({ queryKey: trpc.projects.get.queryKey() });
+          void queryClient.invalidateQueries({ queryKey: trpc.projects.list.queryKey() });
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
   return (
     <ProjectProvider value={{ project: project.data, canWrite }}>
       <div className="space-y-8">
@@ -87,21 +110,44 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
             <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{workspace.data?.name ?? "Workspace"}</span>
           </Link>
-          <div className="mt-6 flex items-start gap-4">
-            <span className="mt-1 hidden size-11 shrink-0 place-items-center rounded-lg border border-brand/20 bg-brand/8 text-brand-deep sm:grid dark:text-brand">
-              <FolderGit2 className="size-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="label-caps text-brand-deep dark:text-brand">Project workspace</p>
-              <h1 className="mt-2 break-words font-display text-4xl font-semibold leading-[1] tracking-[-0.05em] sm:text-5xl">
-                {project.data.name}
-              </h1>
-              <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
-                {project.data.description ??
-                  "Datasets, agent versions, evaluators, and experiments for this workflow."}
-              </p>
+          {editing ? (
+            <div className="form-panel mt-6 p-5 sm:p-6">
+              <EditDetailsForm
+                id="project-edit"
+                initial={project.data}
+                pending={updateProject.isPending}
+                onSave={handleSave}
+                onCancel={() => setEditing(false)}
+              />
             </div>
-          </div>
+          ) : (
+            <div className="mt-6 flex items-start gap-4">
+              <span className="mt-1 hidden size-11 shrink-0 place-items-center rounded-lg border border-brand/20 bg-brand/8 text-brand-deep sm:grid dark:text-brand">
+                <FolderGit2 className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="label-caps text-brand-deep dark:text-brand">Project workspace</p>
+                <h1 className="mt-2 break-words font-display text-4xl font-semibold leading-[1] tracking-[-0.05em] sm:text-5xl">
+                  {project.data.name}
+                </h1>
+                <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
+                  {project.data.description ??
+                    "Datasets, agent versions, evaluators, and experiments for this workflow."}
+                </p>
+              </div>
+              {canWrite ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ml-auto shrink-0"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil data-icon="inline-start" aria-hidden="true" />
+                  Edit details
+                </Button>
+              ) : null}
+            </div>
+          )}
         </section>
 
         <nav

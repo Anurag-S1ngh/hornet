@@ -9,6 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { EditButton, EditDetailsForm } from "@/components/edit-details";
 import { JsonEditor, parseJson } from "@/components/json-editor";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
@@ -42,6 +43,7 @@ function EvaluatorRow({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [showVersionForm, setShowVersionForm] = useState(false);
   const [kind, setKind] = useState("");
   const [config, setConfig] = useState(templateFor(""));
@@ -51,6 +53,24 @@ function EvaluatorRow({
     trpc.evaluators.listVersions.queryOptions({ evaluatorId: evaluator.id }, { enabled: expanded }),
   );
   const createVersion = useMutation(trpc.evaluators.createVersion.mutationOptions());
+  const updateEvaluator = useMutation(trpc.evaluators.update.mutationOptions());
+
+  function handleSave(changes: { name?: string }) {
+    updateEvaluator.mutate(
+      { id: evaluator.id, name: changes.name },
+      {
+        onSuccess: () => {
+          toast.success("Evaluator updated");
+          setEditing(false);
+          queryClient.invalidateQueries({ queryKey: trpc.evaluators.list.queryKey() });
+          queryClient.invalidateQueries({
+            queryKey: trpc.evaluators.listProjectVersions.queryKey(),
+          });
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
 
   const activeKinds = (kinds.data ?? []).filter((entry) => entry.isActive);
 
@@ -99,43 +119,57 @@ function EvaluatorRow({
 
   return (
     <li className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="break-words font-display text-xl tracking-tight">{evaluator.name}</p>
-          <p className="mt-1 truncate text-sm text-muted-foreground">
-            Configurable scoring strategy
-          </p>
+      {editing ? (
+        <EditDetailsForm
+          id={`evaluator-edit-${evaluator.id}`}
+          initial={{ name: evaluator.name }}
+          withDescription={false}
+          pending={updateEvaluator.isPending}
+          onSave={handleSave}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="break-words font-display text-xl tracking-tight">{evaluator.name}</p>
+            <p className="mt-1 truncate text-sm text-muted-foreground">
+              Configurable scoring strategy
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden font-mono text-xs text-muted-foreground sm:block">
+              {new Date(evaluator.createdAt).toLocaleDateString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded ? (
+                <ChevronUp data-icon="inline-start" />
+              ) : (
+                <ChevronDown data-icon="inline-start" />
+              )}
+              Versions
+            </Button>
+            {canWrite ? (
+              <>
+                <EditButton name={evaluator.name} onClick={() => setEditing(true)} />
+                <ConfirmDelete
+                  name={evaluator.name}
+                  onConfirm={() => onDelete(evaluator.id)}
+                  pending={deletePending}
+                />
+              </>
+            ) : null}
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="hidden font-mono text-xs text-muted-foreground sm:block">
-            {new Date(evaluator.createdAt).toLocaleDateString(undefined, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded ? (
-              <ChevronUp data-icon="inline-start" />
-            ) : (
-              <ChevronDown data-icon="inline-start" />
-            )}
-            Versions
-          </Button>
-          {canWrite ? (
-            <ConfirmDelete
-              name={evaluator.name}
-              onConfirm={() => onDelete(evaluator.id)}
-              pending={deletePending}
-            />
-          ) : null}
-        </div>
-      </div>
+      )}
 
       {expanded ? (
         <div className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4">

@@ -9,6 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { EditButton, EditDetailsForm } from "@/components/edit-details";
 import { JsonEditor, parseJson } from "@/components/json-editor";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
@@ -35,6 +36,7 @@ function AgentRow({
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [showVersionForm, setShowVersionForm] = useState(false);
   const [config, setConfig] = useState(EXAMPLE_CONFIG);
 
@@ -42,6 +44,21 @@ function AgentRow({
     trpc.agents.listVersions.queryOptions({ agentId: agent.id }, { enabled: expanded }),
   );
   const createVersion = useMutation(trpc.agents.createVersion.mutationOptions());
+  const updateAgent = useMutation(trpc.agents.update.mutationOptions());
+
+  function handleSave(changes: { name?: string; description?: string | null }) {
+    updateAgent.mutate(
+      { id: agent.id, ...changes },
+      {
+        onSuccess: () => {
+          toast.success("Agent updated");
+          setEditing(false);
+          queryClient.invalidateQueries({ queryKey: trpc.agents.list.queryKey() });
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
 
   function handleCreateVersion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,43 +90,56 @@ function AgentRow({
 
   return (
     <li className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="break-words font-display text-xl tracking-tight">{agent.name}</p>
-          <p className="mt-1 truncate text-sm text-muted-foreground">
-            {agent.description ?? "No description"}
-          </p>
+      {editing ? (
+        <EditDetailsForm
+          id={`agent-edit-${agent.id}`}
+          initial={agent}
+          pending={updateAgent.isPending}
+          onSave={handleSave}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="break-words font-display text-xl tracking-tight">{agent.name}</p>
+            <p className="mt-1 truncate text-sm text-muted-foreground">
+              {agent.description ?? "No description"}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="hidden font-mono text-xs text-muted-foreground sm:block">
+              {new Date(agent.createdAt).toLocaleDateString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}
+            >
+              {expanded ? (
+                <ChevronUp data-icon="inline-start" />
+              ) : (
+                <ChevronDown data-icon="inline-start" />
+              )}
+              Versions
+            </Button>
+            {canWrite ? (
+              <>
+                <EditButton name={agent.name} onClick={() => setEditing(true)} />
+                <ConfirmDelete
+                  name={agent.name}
+                  onConfirm={() => onDelete(agent.id)}
+                  pending={deletePending}
+                />
+              </>
+            ) : null}
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="hidden font-mono text-xs text-muted-foreground sm:block">
-            {new Date(agent.createdAt).toLocaleDateString(undefined, {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            {expanded ? (
-              <ChevronUp data-icon="inline-start" />
-            ) : (
-              <ChevronDown data-icon="inline-start" />
-            )}
-            Versions
-          </Button>
-          {canWrite ? (
-            <ConfirmDelete
-              name={agent.name}
-              onConfirm={() => onDelete(agent.id)}
-              pending={deletePending}
-            />
-          ) : null}
-        </div>
-      </div>
+      )}
 
       {expanded ? (
         <div className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4">

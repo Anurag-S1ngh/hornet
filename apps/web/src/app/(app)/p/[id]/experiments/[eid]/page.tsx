@@ -2,13 +2,14 @@
 
 import { Button } from "@hornet/ui/components/button";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FlaskConical, RotateCcw, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, FlaskConical, Pencil, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { ExperimentSettingsForm } from "@/components/experiment-settings-form";
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
 import { EmptyState, ListSkeleton, QueryError } from "@/components/ui-states";
@@ -26,6 +27,7 @@ export default function ExperimentDetailPage() {
   const { canWrite } = useProject();
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const experiment = useQuery(
     trpc.experiments.get.queryOptions(
@@ -67,6 +69,7 @@ export default function ExperimentDetailPage() {
   const cancel = useMutation(trpc.experiments.cancel.mutationOptions());
   const retryFailed = useMutation(trpc.experiments.retryFailed.mutationOptions());
   const remove = useMutation(trpc.experiments.delete.mutationOptions());
+  const update = useMutation(trpc.experiments.update.mutationOptions());
 
   // final poll can land right after the last task; refresh once the run is terminal
   useEffect(() => {
@@ -142,6 +145,25 @@ export default function ExperimentDetailPage() {
     );
   }
 
+  function handleSave(changes: {
+    name?: string;
+    concurrencyLimit?: number;
+    timeoutMs?: number;
+    maxRetries?: number;
+  }) {
+    update.mutate(
+      { id: experimentId, ...changes },
+      {
+        onSuccess: () => {
+          toast.success("Experiment updated");
+          setEditing(false);
+          refresh();
+        },
+        onError: (error) => toast.error(error.message),
+      },
+    );
+  }
+
   function handleDelete() {
     remove.mutate(
       { id: experimentId },
@@ -206,73 +228,97 @@ export default function ExperimentDetailPage() {
           <ArrowLeft className="size-3" aria-hidden />
           All experiments
         </Link>
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h2 className="min-w-0 break-words font-display text-3xl font-semibold tracking-[-0.04em]">
-                {data.name}
-              </h2>
-              <StatusBadge status={data.status} />
-            </div>
-            <p className="mt-2 font-mono text-xs text-muted-foreground">
-              {data.agentVersion
-                ? `agent ${data.agentVersion.agentName} v${data.agentVersion.version}`
-                : "agent —"}
-              {data.datasetVersion ? ` · dataset v${data.datasetVersion.version}` : " · dataset —"}
-            </p>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
-              created {new Date(data.createdAt).toLocaleString()}
-              {data.startedAt ? ` · started ${new Date(data.startedAt).toLocaleString()}` : ""}
-              {data.completedAt ? ` · finished ${new Date(data.completedAt).toLocaleString()}` : ""}
-            </p>
-            <p className="mt-2 font-mono text-xs text-muted-foreground">
-              concurrency {data.concurrencyLimit} · timeout {data.timeoutMs}ms · retries{" "}
-              {data.maxRetries}
-            </p>
+        {editing ? (
+          <div className="mt-4">
+            <ExperimentSettingsForm
+              initial={data}
+              isDraft={data.status === "draft"}
+              pending={update.isPending}
+              onSave={handleSave}
+              onCancel={() => setEditing(false)}
+            />
           </div>
-
-          {canWrite ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {data.status === "draft" ? (
-                <Button onClick={handleStart} disabled={start.isPending}>
-                  {start.isPending ? "Starting..." : "Start"}
-                </Button>
-              ) : null}
-              {live ? (
-                <Button variant="outline" onClick={handleCancel} disabled={cancel.isPending}>
-                  <Square data-icon="inline-start" />
-                  {cancel.isPending ? "Cancelling..." : "Cancel"}
-                </Button>
-              ) : null}
-              {["failed", "completed", "cancelled", "running"].includes(data.status) &&
-              (pageCounts?.failed ?? 0) > 0 ? (
-                <Button variant="outline" onClick={handleRetry} disabled={retryFailed.isPending}>
-                  <RotateCcw data-icon="inline-start" />
-                  Retry failed
-                </Button>
-              ) : null}
-              {confirmDelete ? (
-                <>
-                  <Button variant="destructive" onClick={handleDelete} disabled={remove.isPending}>
-                    {remove.isPending ? "Deleting..." : "Confirm delete"}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Delete experiment"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 />
-                </Button>
-              )}
+        ) : (
+          <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
+            <div>
+              <div className="flex min-w-0 flex-wrap items-center gap-3">
+                <h2 className="min-w-0 break-words font-display text-3xl font-semibold tracking-[-0.04em]">
+                  {data.name}
+                </h2>
+                <StatusBadge status={data.status} />
+              </div>
+              <p className="mt-2 font-mono text-xs text-muted-foreground">
+                {data.agentVersion
+                  ? `agent ${data.agentVersion.agentName} v${data.agentVersion.version}`
+                  : "agent —"}
+                {data.datasetVersion
+                  ? ` · dataset v${data.datasetVersion.version}`
+                  : " · dataset —"}
+              </p>
+              <p className="mt-1 font-mono text-xs text-muted-foreground">
+                created {new Date(data.createdAt).toLocaleString()}
+                {data.startedAt ? ` · started ${new Date(data.startedAt).toLocaleString()}` : ""}
+                {data.completedAt
+                  ? ` · finished ${new Date(data.completedAt).toLocaleString()}`
+                  : ""}
+              </p>
+              <p className="mt-2 font-mono text-xs text-muted-foreground">
+                concurrency {data.concurrencyLimit} · timeout {data.timeoutMs}ms · retries{" "}
+                {data.maxRetries}
+              </p>
             </div>
-          ) : null}
-        </div>
+
+            {canWrite ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {data.status === "draft" ? (
+                  <Button onClick={handleStart} disabled={start.isPending}>
+                    {start.isPending ? "Starting..." : "Start"}
+                  </Button>
+                ) : null}
+                {live ? (
+                  <Button variant="outline" onClick={handleCancel} disabled={cancel.isPending}>
+                    <Square data-icon="inline-start" />
+                    {cancel.isPending ? "Cancelling..." : "Cancel"}
+                  </Button>
+                ) : null}
+                {["failed", "completed", "cancelled", "running"].includes(data.status) &&
+                (pageCounts?.failed ?? 0) > 0 ? (
+                  <Button variant="outline" onClick={handleRetry} disabled={retryFailed.isPending}>
+                    <RotateCcw data-icon="inline-start" />
+                    Retry failed
+                  </Button>
+                ) : null}
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  <Pencil data-icon="inline-start" aria-hidden="true" />
+                  Edit
+                </Button>
+                {confirmDelete ? (
+                  <>
+                    <Button
+                      variant="destructive"
+                      onClick={handleDelete}
+                      disabled={remove.isPending}
+                    >
+                      {remove.isPending ? "Deleting..." : "Confirm delete"}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+                      Cancel
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Delete experiment"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 />
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        )}
       </div>
 
       <div>
