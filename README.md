@@ -33,6 +33,8 @@ and `apps/web/.env`:
 NEXT_PUBLIC_SERVER_URL=http://localhost:3000
 ```
 
+Optional, for password-reset emails: `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in [Resend](https://resend.com)). `APP_URL` sets the web URL used in email links and defaults to `CORS_ORIGIN`. Without a key, development prints emails, links included, to the API server log.
+
 Apply migrations (use `db:migrate`, not `db:push`: migrations also seed the evaluator kinds), then start the apps and the worker:
 
 ```bash
@@ -167,6 +169,7 @@ For a real deployment:
 
 - `API_URL` is baked into the web bundle at build time; rebuild the `web` image when it changes.
 - Serve web and API over HTTPS on the same site (for example `app.example.com` and `api.example.com`) and set `WEB_URL` to the web origin. Session cookies are `Secure` and `SameSite=Lax` in production, so they are not sent across different sites.
+- Set `RESEND_API_KEY` and `EMAIL_FROM` so password resets are emailed; in production an unconfigured provider logs an error instead of sending.
 - Run any number of `worker` replicas; tasks are claimed with row locks.
 - Use a managed Postgres in place of the bundled container by pointing `DATABASE_URL` at it.
 - Login and signup are rate limited per client IP and per email (counters live in Postgres). Behind a reverse proxy, set `TRUST_PROXY` to the number of proxy hops (usually `1`); otherwise every request looks like it comes from the proxy and shares one limit.
