@@ -20,6 +20,7 @@ import { DotField } from "@/components/dot-matrix";
 import { useTRPC } from "@/utils/trpc";
 
 import { ModeToggle } from "./mode-toggle";
+import { SidebarWorkspaces, useHasWorkspaces } from "./sidebar-workspaces";
 
 const navItems = [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] as const;
 
@@ -43,6 +44,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   const session = useQuery(trpc.auth.session.queryOptions());
+  const hasWorkspaces = useHasWorkspaces();
   const logout = useMutation(trpc.auth.logout.mutationOptions());
   const logoutAll = useMutation(trpc.auth.logoutAll.mutationOptions());
   const signingOut = logout.isPending || logoutAll.isPending;
@@ -186,29 +188,36 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </ul>
 
-          <div className="mt-10 rounded-lg border border-sidebar-border bg-white/[0.025] p-4">
-            <p className="label-caps text-sidebar-foreground/40">Evaluation loop</p>
-            <ol className="mt-4 space-y-3">
-              {["Pin a dataset", "Run an agent", "Compare results"].map((step, index) => (
-                <li
-                  key={step}
-                  className="flex items-center gap-3 text-xs text-sidebar-foreground/55"
-                >
-                  <span className="font-mono text-[0.625rem] text-sidebar-primary">
-                    0{index + 1}
-                  </span>
-                  {step}
-                </li>
-              ))}
-            </ol>
-            <Link
-              href="/dashboard"
-              className="mt-5 flex items-center justify-between border-t border-sidebar-border pt-3 text-xs text-sidebar-foreground/70 transition-colors hover:text-sidebar-foreground"
-            >
-              Choose a workspace
-              <ArrowUpRight className="size-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+          {hasWorkspaces ? (
+            <div className="mt-8">
+              <p className="label-caps px-3 text-sidebar-foreground/40">Workspaces</p>
+              <SidebarWorkspaces />
+            </div>
+          ) : (
+            <div className="mt-10 rounded-lg border border-sidebar-border bg-white/[0.025] p-4">
+              <p className="label-caps text-sidebar-foreground/40">Evaluation loop</p>
+              <ol className="mt-4 space-y-3">
+                {["Pin a dataset", "Run an agent", "Compare results"].map((step, index) => (
+                  <li
+                    key={step}
+                    className="flex items-center gap-3 text-xs text-sidebar-foreground/55"
+                  >
+                    <span className="font-mono text-[0.625rem] text-sidebar-primary">
+                      0{index + 1}
+                    </span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+              <Link
+                href="/dashboard"
+                className="mt-5 flex items-center justify-between border-t border-sidebar-border pt-3 text-xs text-sidebar-foreground/70 transition-colors hover:text-sidebar-foreground"
+              >
+                Choose a workspace
+                <ArrowUpRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
         </nav>
 
         <div className="border-t border-sidebar-border p-3">
