@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { desc, eq, max } from "drizzle-orm";
 import { datasetItemsTable, datasetsTable, datasetVersionsTable } from "@hornet/db/schema";
-import { isUniqueViolation } from "../../lib/db-errors";
+import { isForeignKeyViolation, isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
 import type { WorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
@@ -174,9 +174,18 @@ export async function updateDataset(ctx: Context, userId: string, input: UpdateD
 export async function deleteDataset(ctx: Context, userId: string, datasetId: string) {
   await requireDatasetRole(ctx, userId, datasetId, ["owner", "admin"]);
 
-  await ctx.db.delete(datasetsTable).where(eq(datasetsTable.id, datasetId));
-
-  return { success: true as const };
+  try {
+    await ctx.db.delete(datasetsTable).where(eq(datasetsTable.id, datasetId));
+    return { success: true as const };
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This dataset is referenced by an experiment and can’t be deleted",
+      });
+    }
+    throw error;
+  }
 }
 
 export async function createDatasetVersion(

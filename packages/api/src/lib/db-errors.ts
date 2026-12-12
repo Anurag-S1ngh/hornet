@@ -1,8 +1,8 @@
-export function isUniqueViolation(error: unknown): boolean {
+function hasPostgresCode(error: unknown, code: string): boolean {
   let current: unknown = error;
 
   while (typeof current === "object" && current !== null) {
-    if ((current as { code?: unknown }).code === "23505") {
+    if ((current as { code?: unknown }).code === code) {
       return true;
     }
 
@@ -10,4 +10,12 @@ export function isUniqueViolation(error: unknown): boolean {
   }
 
   return false;
+}
+
+export function isUniqueViolation(error: unknown): boolean {
+  return hasPostgresCode(error, "23505");
+}
+
+export function isForeignKeyViolation(error: unknown): boolean {
+  return hasPostgresCode(error, "23503");
 }

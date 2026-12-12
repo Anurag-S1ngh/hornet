@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { desc, eq, max } from "drizzle-orm";
 import { agentsTable, agentVersionsTable } from "@hornet/db/schema";
-import { isUniqueViolation } from "../../lib/db-errors";
+import { isForeignKeyViolation, isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
 import type { WorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
@@ -160,9 +160,18 @@ export async function updateAgent(ctx: Context, userId: string, input: UpdateAge
 export async function deleteAgent(ctx: Context, userId: string, agentId: string) {
   await requireAgentRole(ctx, userId, agentId, ["owner", "admin"]);
 
-  await ctx.db.delete(agentsTable).where(eq(agentsTable.id, agentId));
-
-  return { success: true as const };
+  try {
+    await ctx.db.delete(agentsTable).where(eq(agentsTable.id, agentId));
+    return { success: true as const };
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This agent is referenced by an experiment and can’t be deleted",
+      });
+    }
+    throw error;
+  }
 }
 
 export async function createAgentVersion(

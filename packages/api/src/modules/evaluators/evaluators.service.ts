@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { asc, desc, eq, max } from "drizzle-orm";
 import { evaluatorsTable, evaluatorVersionsTable } from "@hornet/db/schema";
-import { isUniqueViolation } from "../../lib/db-errors";
+import { isForeignKeyViolation, isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
 import { requireActiveKind, validateEvaluatorConfig } from "../scoring/kinds.service";
 import type { WorkspaceRole } from "../../lib/workspace-access";
@@ -157,9 +157,18 @@ export async function updateEvaluator(ctx: Context, userId: string, input: Updat
 export async function deleteEvaluator(ctx: Context, userId: string, evaluatorId: string) {
   await requireEvaluatorRole(ctx, userId, evaluatorId, ["owner", "admin"]);
 
-  await ctx.db.delete(evaluatorsTable).where(eq(evaluatorsTable.id, evaluatorId));
-
-  return { success: true as const };
+  try {
+    await ctx.db.delete(evaluatorsTable).where(eq(evaluatorsTable.id, evaluatorId));
+    return { success: true as const };
+  } catch (error) {
+    if (isForeignKeyViolation(error)) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "This evaluator is referenced by an experiment and can’t be deleted",
+      });
+    }
+    throw error;
+  }
 }
 
 export async function createEvaluatorVersion(
