@@ -30,6 +30,20 @@ export const taskOutput = z.object({
 
 export const taskListOutput = z.array(taskOutput);
 
+export const taskDetailInput = z.object({ id: z.uuid() });
+
+export const taskDetailOutput = z.object({
+  id: z.uuid(),
+  experimentId: z.uuid(),
+  externalId: z.string(),
+  status: taskStatusSchema,
+  input: z.unknown(),
+  expected: z.unknown().nullable(),
+  output: z.unknown().nullable(),
+  usage: z.unknown().nullable(),
+  error: z.unknown().nullable(),
+});
+
 export const executionProgressOutput = z.object({
   experimentId: z.uuid(),
   status: z.enum(["draft", "queued", "running", "cancelling", "cancelled", "completed", "failed"]),

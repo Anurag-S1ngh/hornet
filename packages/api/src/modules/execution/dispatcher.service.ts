@@ -191,6 +191,41 @@ export async function getExecutionProgress(ctx: Context, userId: string, experim
   };
 }
 
+// one task's full payloads; kept out of list endpoints because agent output can be up to 5 MB
+export async function getTaskDetail(ctx: Context, userId: string, taskId: string) {
+  const [task] = await ctx.db
+    .select({
+      id: evaluationTasksTable.id,
+      experimentId: evaluationTasksTable.experimentId,
+      externalId: datasetItemsTable.externalId,
+      status: evaluationTasksTable.status,
+      input: datasetItemsTable.input,
+      expected: datasetItemsTable.expected,
+      output: evaluationTasksTable.output,
+      usage: evaluationTasksTable.usage,
+      error: evaluationTasksTable.error,
+    })
+    .from(evaluationTasksTable)
+    .innerJoin(datasetItemsTable, eq(datasetItemsTable.id, evaluationTasksTable.datasetItemId))
+    .where(eq(evaluationTasksTable.id, taskId))
+    .limit(1);
+
+  if (!task) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" });
+  }
+
+  const experiment = await findExperiment(ctx, task.experimentId);
+  await requireProjectRole(ctx, userId, experiment.projectId);
+
+  return {
+    ...task,
+    expected: task.expected ?? null,
+    output: task.output ?? null,
+    usage: task.usage ?? null,
+    error: task.error ?? null,
+  };
+}
+
 export async function listTasks(ctx: Context, userId: string, input: TaskListInput) {
   const experiment = await findExperiment(ctx, input.experimentId);
   await requireProjectRole(ctx, userId, experiment.projectId);

@@ -8,6 +8,7 @@ import {
 import {
   cancelExperiment,
   getExecutionProgress,
+  getTaskDetail,
   listTasks,
   retryFailedTasks,
   startExperiment,
@@ -29,6 +30,8 @@ import {
 import { compareAgentVersions } from "../../modules/comparison/version-comparison.service";
 import {
   executionProgressOutput,
+  taskDetailInput,
+  taskDetailOutput,
   taskListInput,
   taskListOutput,
 } from "../../modules/execution/execution.schema";
@@ -93,6 +96,10 @@ export const experimentsRouter = router({
     .input(taskListInput)
     .output(taskListOutput)
     .query(({ ctx, input }) => listTasks(ctx, ctx.user.id, input)),
+  task: protectedProcedure
+    .input(taskDetailInput)
+    .output(taskDetailOutput)
+    .query(({ ctx, input }) => getTaskDetail(ctx, ctx.user.id, input.id)),
   metrics: protectedProcedure
     .input(metricsInput)
     .output(experimentMetricsOutput)

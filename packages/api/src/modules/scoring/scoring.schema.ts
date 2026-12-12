@@ -60,6 +60,9 @@ export const taskResultOutput = z.object({
     "skipped",
   ]),
   attemptCount: z.number().int(),
+  startedAt: z.iso.datetime().nullable(),
+  finishedAt: z.iso.datetime().nullable(),
+  error: z.unknown().nullable(),
   passed: z.boolean().nullable(),
   results: z.array(
     z.object({

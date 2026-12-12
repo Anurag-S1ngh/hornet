@@ -141,6 +141,9 @@ export async function listExperimentResults(ctx: Context, userId: string, input:
       externalId: datasetItemsTable.externalId,
       status: evaluationTasksTable.status,
       attemptCount: evaluationTasksTable.attemptCount,
+      startedAt: evaluationTasksTable.startedAt,
+      finishedAt: evaluationTasksTable.finishedAt,
+      error: evaluationTasksTable.error,
       position: datasetItemsTable.position,
     })
     .from(evaluationTasksTable)
@@ -188,6 +191,9 @@ export async function listExperimentResults(ctx: Context, userId: string, input:
         externalId: task.externalId,
         status: task.status,
         attemptCount: task.attemptCount,
+        startedAt: task.startedAt?.toISOString() ?? null,
+        finishedAt: task.finishedAt?.toISOString() ?? null,
+        error: task.error ?? null,
         passed: scored.length > 0 ? scored.every((result) => result.passed === true) : null,
         results: taskResults.map((result) => ({
           evaluatorVersionId: result.evaluatorVersionId,
