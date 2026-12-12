@@ -24,6 +24,7 @@ import { ModeToggle } from "./mode-toggle";
 const navItems = [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] as const;
 
 function currentSection(pathname: string) {
+  if (pathname.includes("/api-keys")) return "API keys";
   if (pathname.includes("/compare")) return "Compare";
   if (pathname.includes("/experiments/")) return "Experiment detail";
   if (pathname.includes("/experiments")) return "Experiments";

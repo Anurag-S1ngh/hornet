@@ -9,6 +9,7 @@ import {
   FlaskConical,
   FolderGit2,
   GitCompareArrows,
+  KeyRound,
   ListChecks,
   Pencil,
 } from "lucide-react";
@@ -31,6 +32,7 @@ function tabs(projectId: string) {
     { href: `/p/${projectId}/evaluators`, label: "Evaluators", exact: false, icon: ListChecks },
     { href: `/p/${projectId}/experiments`, label: "Experiments", exact: false, icon: FlaskConical },
     { href: `/p/${projectId}/compare`, label: "Compare", exact: false, icon: GitCompareArrows },
+    { href: `/p/${projectId}/api-keys`, label: "API keys", exact: false, icon: KeyRound },
   ];
 }
 
