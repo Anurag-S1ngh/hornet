@@ -1,11 +1,19 @@
 "use client";
 
 import { Button } from "@hornet/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@hornet/ui/components/dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, LayoutDashboard, LogOut } from "lucide-react";
+import { ArrowUpRight, LayoutDashboard, LogOut, MonitorX } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { toast } from "sonner";
 
 import { BrandLockup, BrandMark } from "@/components/brand";
 import { DotField } from "@/components/dot-matrix";
@@ -34,6 +42,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const session = useQuery(trpc.auth.session.queryOptions());
   const logout = useMutation(trpc.auth.logout.mutationOptions());
+  const logoutAll = useMutation(trpc.auth.logoutAll.mutationOptions());
+  const signingOut = logout.isPending || logoutAll.isPending;
 
   useEffect(() => {
     if (session.isSuccess && !session.isFetching && !session.data) {
@@ -41,14 +51,49 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [session.isSuccess, session.isFetching, session.data, router]);
 
+  function afterSignOut() {
+    queryClient.clear();
+    router.push("/");
+    router.refresh();
+  }
+
   function handleLogout() {
     logout.mutate(undefined, {
-      onSuccess: () => {
-        queryClient.clear();
-        router.push("/");
-        router.refresh();
-      },
+      onSuccess: afterSignOut,
+      onError: (error) => toast.error(error.message),
     });
+  }
+
+  function handleLogoutAll() {
+    logoutAll.mutate(undefined, {
+      onSuccess: () => {
+        // access tokens are stateless JWTs, so other devices keep access until theirs expires
+        toast.success("Signed out. Other devices will be signed out within 15 minutes.");
+        afterSignOut();
+      },
+      onError: (error) => toast.error(error.message),
+    });
+  }
+
+  function accountMenu(trigger: React.ReactElement) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger render={trigger} disabled={signingOut}>
+          <LogOut aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="top" className="min-w-56">
+          <DropdownMenuItem onClick={handleLogout}>
+            <LogOut aria-hidden="true" />
+            Log out
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onClick={handleLogoutAll}>
+            <MonitorX aria-hidden="true" />
+            Log out of all devices
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
   }
 
   if (session.isError) {
@@ -174,17 +219,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 {email}
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={handleLogout}
-              disabled={logout.isPending}
-              aria-label="Log out"
-              title="Log out"
-              className="text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-            >
-              <LogOut aria-hidden="true" />
-            </Button>
+            {accountMenu(
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Account options"
+                title="Account options"
+                className="text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              />,
+            )}
           </div>
         </div>
       </aside>
@@ -214,17 +257,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               Evaluation console
             </span>
             <ModeToggle />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleLogout}
-              disabled={logout.isPending}
-              aria-label="Log out"
-              title="Log out"
-              className="lg:hidden"
-            >
-              <LogOut aria-hidden="true" />
-            </Button>
+            {accountMenu(
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Account options"
+                title="Account options"
+                className="lg:hidden"
+              />,
+            )}
           </div>
         </header>
 
