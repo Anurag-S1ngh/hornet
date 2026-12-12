@@ -193,7 +193,17 @@ For a real deployment:
 
 ## Continuous Integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and on pull requests. It lints, checks formatting, type-checks, applies migrations to a fresh Postgres, runs the API tests (including the database integration tests), and builds the apps. A second job builds the Docker images, starts the full stack with `docker compose`, and smoke-tests it (API health, signup, an authenticated request, the web app, and a running worker).
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests. It lints, checks formatting, type-checks, applies migrations to a fresh Postgres, runs the API tests (including the database integration tests), and builds the apps. An `e2e` job runs the Playwright browser tests. A further job builds the Docker images, starts the full stack with `docker compose`, and smoke-tests it (API health, signup, an authenticated request, the web app, and a running worker).
+
+Browser tests (Playwright) live in `apps/web/e2e`. They start the API, the worker, a mock agent, and the web app themselves, against a database you point them at:
+
+```bash
+cd apps/web
+E2E_DATABASE_URL=postgres://localhost:5432/hornet_e2e bun run test:e2e   # migrated, disposable DB
+# add PW_CHANNEL=chrome to use your installed Chrome instead of `bunx playwright install chromium`
+```
+
+They cover the core journey (sign up, set up a project, run an agent, catch a regression, compare runs), account settings, and route protection, and run in CI as the `e2e` job.
 
 To run the integration tests locally, point `DATABASE_URL` at a disposable database that has migrations applied, then run `bun test` in `packages/api`. Without `DATABASE_URL` those tests are skipped.
 

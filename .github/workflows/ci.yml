@@ -74,6 +74,68 @@ jobs:
         env:
           NODE_ENV: production
 
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hornet_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/hornet_e2e
+      # only for codegen and the migration step; the test stack sets its own runtime env
+      NODE_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/hornet_e2e
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else
+      CORS_ORIGIN: http://localhost:3198
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3199
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Migrate database
+        working-directory: packages/db
+        run: bunx drizzle-kit migrate
+
+      - name: Install Chromium
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Browser tests
+        working-directory: apps/web
+        run: bun run test:e2e
+
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 30

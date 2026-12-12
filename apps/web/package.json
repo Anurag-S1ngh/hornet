@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "next dev --port 3001",
     "build": "next build",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --noEmit && tsc --noEmit -p e2e",
     "start": "next start",
-    "env:generate": "varlock codegen"
+    "env:generate": "varlock codegen",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@hornet/api": "workspace:*",
@@ -31,8 +32,10 @@
   },
   "devDependencies": {
     "@hornet/config": "workspace:*",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "catalog:",
     "@tanstack/react-query-devtools": "^5.104.2",
+    "@types/bun": "catalog:",
     "@types/node": "^26.4.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
