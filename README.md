@@ -139,6 +139,12 @@ Cost is read from `evaluation_tasks.usage.costUsd`; tokens from `usage.total_tok
 - Initialize hooks: `bun run prepare`
 - Run checks: `bun run check`
 
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests. It lints, checks formatting, type-checks, applies migrations to a fresh Postgres, runs the API tests (including the database integration tests), and builds the apps.
+
+To run the integration tests locally, point `DATABASE_URL` at a disposable database that has migrations applied, then run `bun test` in `packages/api`. Without `DATABASE_URL` those tests are skipped.
+
 ## Project Structure
 
 ```
