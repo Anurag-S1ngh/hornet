@@ -73,7 +73,7 @@ async function assertAnotherOwner(tx: Tx, workspaceId: string, userId: string) {
 }
 
 /** Admins may manage admins and members; only owners may touch the owner role. */
-function assertCanManage(
+export function assertCanManage(
   actorRole: WorkspaceRole,
   targetRole: WorkspaceRole,
   nextRole?: WorkspaceRole,
