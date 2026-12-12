@@ -29,11 +29,16 @@ async function createRefreshSession(ctx: Context, userId: string, refreshToken: 
   const tokenHash = hashToken(refreshToken);
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
 
-  await ctx.db.insert(sessionsTable).values({
-    userId,
-    tokenHash,
-    expiresAt,
-  });
+  const [session] = await ctx.db
+    .insert(sessionsTable)
+    .values({ userId, tokenHash, expiresAt })
+    .returning({ id: sessionsTable.id });
+
+  if (!session) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to create session" });
+  }
+
+  return session.id;
 }
 
 async function pruneSessions(ctx: Context, userId: string) {
@@ -112,9 +117,10 @@ export async function signup(ctx: Context, input: SignupInput): Promise<AuthResu
   const refreshToken = generateRefreshToken();
 
   let user: AuthUser;
+  let sessionId: string;
 
   try {
-    user = await ctx.db.transaction(async (tx) => {
+    ({ user, sessionId } = await ctx.db.transaction(async (tx) => {
       const [created] = await tx
         .insert(usersTable)
         .values({
@@ -138,14 +144,20 @@ export async function signup(ctx: Context, input: SignupInput): Promise<AuthResu
       const tokenHash = hashToken(refreshToken);
       const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);
 
-      await tx.insert(sessionsTable).values({
-        userId: created.id,
-        tokenHash,
-        expiresAt,
-      });
+      const [session] = await tx
+        .insert(sessionsTable)
+        .values({ userId: created.id, tokenHash, expiresAt })
+        .returning({ id: sessionsTable.id });
 
-      return created;
-    });
+      if (!session) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to create session",
+        });
+      }
+
+      return { user: created, sessionId: session.id };
+    }));
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new TRPCError({
@@ -158,7 +170,7 @@ export async function signup(ctx: Context, input: SignupInput): Promise<AuthResu
   }
 
   const safeUser = toAuthUser(user);
-  const accessToken = await signAccessToken(safeUser);
+  const accessToken = await signAccessToken(safeUser, sessionId);
 
   setSessionCookies(ctx, accessToken, refreshToken);
 
@@ -191,10 +203,10 @@ export async function login(ctx: Context, input: LoginInput): Promise<AuthResult
   const safeUser = toAuthUser(user);
   const refreshToken = generateRefreshToken();
 
-  await createRefreshSession(ctx, user.id, refreshToken);
+  const sessionId = await createRefreshSession(ctx, user.id, refreshToken);
   await pruneSessions(ctx, user.id);
 
-  const accessToken = await signAccessToken(safeUser);
+  const accessToken = await signAccessToken(safeUser, sessionId);
 
   setSessionCookies(ctx, accessToken, refreshToken);
 
@@ -225,7 +237,7 @@ export async function refresh(ctx: Context): Promise<AuthResult> {
   const remainingSeconds = Math.floor((found.session.expiresAt.getTime() - Date.now()) / 1000);
 
   if (remainingSeconds > REFRESH_ROTATE_THRESHOLD_SECONDS) {
-    const accessToken = await signAccessToken(found.user);
+    const accessToken = await signAccessToken(found.user, found.session.id);
 
     setAccessCookie(ctx, accessToken);
 
@@ -244,7 +256,7 @@ export async function refresh(ctx: Context): Promise<AuthResult> {
     })
     .where(eq(sessionsTable.id, found.session.id));
 
-  const accessToken = await signAccessToken(found.user);
+  const accessToken = await signAccessToken(found.user, found.session.id);
 
   setSessionCookies(ctx, accessToken, nextRefreshToken);
 
@@ -309,7 +321,7 @@ export async function getSession(ctx: Context): Promise<AuthUser | null> {
     return null;
   }
 
-  const accessToken = await signAccessToken(found.user);
+  const accessToken = await signAccessToken(found.user, found.session.id);
   setAccessCookie(ctx, accessToken);
 
   return found.user;

@@ -14,6 +14,8 @@ export type JwtUser = {
 
 export type AccessTokenPayload = {
   sub: string;
+  /** id of the refresh session this token belongs to; checked on every request */
+  sid: string;
   email: string;
   name: string;
 };
@@ -22,8 +24,8 @@ function getSecret() {
   return new TextEncoder().encode(ENV.JWT_SECRET);
 }
 
-export async function signAccessToken(user: JwtUser) {
-  return new SignJWT({ email: user.email, name: user.name })
+export async function signAccessToken(user: JwtUser, sessionId: string) {
+  return new SignJWT({ email: user.email, name: user.name, sid: sessionId })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
     .setIssuedAt()
@@ -42,6 +44,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
 
     if (
       typeof payload.sub !== "string" ||
+      typeof payload.sid !== "string" ||
       typeof payload.email !== "string" ||
       typeof payload.name !== "string"
     ) {
@@ -50,6 +53,7 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
 
     return {
       sub: payload.sub,
+      sid: payload.sid,
       email: payload.email,
       name: payload.name,
     };

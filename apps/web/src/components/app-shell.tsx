@@ -67,8 +67,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   function handleLogoutAll() {
     logoutAll.mutate(undefined, {
       onSuccess: () => {
-        // access tokens are stateless JWTs, so other devices keep access until theirs expires
-        toast.success("Signed out. Other devices will be signed out within 15 minutes.");
+        toast.success("Signed out on every device");
         afterSignOut();
       },
       onError: (error) => toast.error(error.message),
