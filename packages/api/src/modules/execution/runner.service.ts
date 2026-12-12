@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   agentVersionsTable,
   datasetItemsTable,
@@ -30,13 +30,29 @@ export function normalizeError(error: unknown): Failure {
   };
 }
 
+/**
+ * Lease fence: a write only applies while this worker still holds the task. If the lease expired
+ * and the reaper handed the task to another worker, a stalled worker's late writes are dropped.
+ */
+function held(task: ClaimedTask) {
+  return and(
+    eq(evaluationTasksTable.id, task.id),
+    eq(evaluationTasksTable.claimedBy, task.claimedBy),
+    inArray(evaluationTasksTable.status, ["running", "evaluating"]),
+  );
+}
+
+const LOST_LEASE: TaskOutcome = { status: "skipped", errorKind: "lease_lost" };
+
+class LostLease extends Error {}
+
 async function finish(
   db: Database,
-  taskId: string,
+  task: ClaimedTask,
   status: "cancelled" | "failed",
   failure?: Failure,
 ) {
-  await db
+  const updated = await db
     .update(evaluationTasksTable)
     .set({
       status,
@@ -45,7 +61,9 @@ async function finish(
       leaseExpiresAt: null,
       error: failure ?? null,
     })
-    .where(eq(evaluationTasksTable.id, taskId));
+    .where(held(task))
+    .returning({ id: evaluationTasksTable.id });
+  return updated.length > 0;
 }
 
 export type TaskOutcome = {
@@ -62,11 +80,11 @@ async function recordAgentFailure(
   const canRetry = failure.retryable && task.attemptCount <= maxRetries;
 
   if (!canRetry) {
-    await finish(db, task.id, "failed", failure);
+    if (!(await finish(db, task, "failed", failure))) return LOST_LEASE;
     return { status: "failed", errorKind: failure.kind };
   }
 
-  await db
+  const requeued = await db
     .update(evaluationTasksTable)
     .set({
       status: "pending",
@@ -75,8 +93,10 @@ async function recordAgentFailure(
       leaseExpiresAt: null,
       error: failure,
     })
-    .where(eq(evaluationTasksTable.id, task.id));
+    .where(held(task))
+    .returning({ id: evaluationTasksTable.id });
 
+  if (requeued.length === 0) return LOST_LEASE;
   return { status: "pending", errorKind: failure.kind };
 }
 
@@ -88,6 +108,7 @@ export async function executeTask(
   const [row] = await db
     .select({
       status: evaluationTasksTable.status,
+      claimedBy: evaluationTasksTable.claimedBy,
       experimentStatus: experimentsTable.status,
       timeoutMs: experimentsTable.timeoutMs,
       maxRetries: experimentsTable.maxRetries,
@@ -102,12 +123,12 @@ export async function executeTask(
     .where(eq(evaluationTasksTable.id, task.id))
     .limit(1);
 
-  if (!row || row.status !== "running") {
-    return { status: "skipped" };
+  if (!row || row.status !== "running" || row.claimedBy !== task.claimedBy) {
+    return LOST_LEASE;
   }
 
   if (row.experimentStatus !== "running") {
-    await finish(db, task.id, "cancelled");
+    if (!(await finish(db, task, "cancelled"))) return LOST_LEASE;
     return { status: "cancelled" };
   }
 
@@ -121,8 +142,17 @@ export async function executeTask(
         row.timeoutMs,
         signal,
       );
+      // checked before saving: a late reply must not become the output that a retry re-scores
+      if (Date.now() > new Date(task.deadlineAt).getTime()) {
+        return recordAgentFailure(db, task, row.maxRetries, {
+          kind: "timeout",
+          message: "Agent call exceeded the task deadline",
+          retryable: true,
+        });
+      }
+
       output = result.output;
-      await db
+      const saved = await db
         .update(evaluationTasksTable)
         .set({
           output,
@@ -130,22 +160,15 @@ export async function executeTask(
           status: "evaluating",
           leaseExpiresAt: new Date(Date.now() + evaluationBudgetMs + leaseGraceMs),
         })
-        .where(eq(evaluationTasksTable.id, task.id));
+        .where(held(task))
+        .returning({ id: evaluationTasksTable.id });
+      if (saved.length === 0) return LOST_LEASE;
     } catch (error) {
       if (signal?.aborted) {
-        await finish(db, task.id, "cancelled");
+        if (!(await finish(db, task, "cancelled"))) return LOST_LEASE;
         return { status: "cancelled" };
       }
       return recordAgentFailure(db, task, row.maxRetries, normalizeError(error));
-    }
-
-    // output exists on resume, so only a fresh agent call can overrun the deadline
-    if (Date.now() > new Date(task.deadlineAt).getTime()) {
-      return recordAgentFailure(db, task, row.maxRetries, {
-        kind: "timeout",
-        message: "Agent call exceeded the task deadline",
-        retryable: true,
-      });
     }
   }
 
@@ -193,35 +216,43 @@ export async function executeTask(
 
   const failed = results.find((entry) => entry.result.status === "failed");
 
-  await db.transaction(async (tx) => {
-    // responses are re-evaluated on resume, so replace rather than conflict
-    await tx.delete(evaluatorResultsTable).where(eq(evaluatorResultsTable.taskId, task.id));
+  try {
+    await db.transaction(async (tx) => {
+      // claim the final write first; if the lease is gone, roll back without touching results
+      const done = await tx
+        .update(evaluationTasksTable)
+        .set({
+          status: failed ? "failed" : "succeeded",
+          finishedAt: new Date(),
+          claimedBy: null,
+          leaseExpiresAt: null,
+          error: failed ? { kind: "evaluator", message: failed.result.reason } : null,
+        })
+        .where(held(task))
+        .returning({ id: evaluationTasksTable.id });
+      if (done.length === 0) throw new LostLease();
 
-    if (results.length > 0) {
-      await tx.insert(evaluatorResultsTable).values(
-        results.map(({ evaluatorVersionId, result, passed }) => ({
-          taskId: task.id,
-          evaluatorVersionId,
-          status: result.status,
-          score: result.status === "succeeded" ? result.score : null,
-          passed,
-          reason: result.reason,
-          metadata: result.status === "succeeded" ? (result.metadata ?? {}) : {},
-        })),
-      );
-    }
+      // responses are re-evaluated on resume, so replace rather than conflict
+      await tx.delete(evaluatorResultsTable).where(eq(evaluatorResultsTable.taskId, task.id));
 
-    await tx
-      .update(evaluationTasksTable)
-      .set({
-        status: failed ? "failed" : "succeeded",
-        finishedAt: new Date(),
-        claimedBy: null,
-        leaseExpiresAt: null,
-        error: failed ? { kind: "evaluator", message: failed.result.reason } : null,
-      })
-      .where(eq(evaluationTasksTable.id, task.id));
-  });
+      if (results.length > 0) {
+        await tx.insert(evaluatorResultsTable).values(
+          results.map(({ evaluatorVersionId, result, passed }) => ({
+            taskId: task.id,
+            evaluatorVersionId,
+            status: result.status,
+            score: result.status === "succeeded" ? result.score : null,
+            passed,
+            reason: result.reason,
+            metadata: result.status === "succeeded" ? (result.metadata ?? {}) : {},
+          })),
+        );
+      }
+    });
+  } catch (error) {
+    if (error instanceof LostLease) return LOST_LEASE;
+    throw error;
+  }
 
   return failed ? { status: "failed", errorKind: "evaluator" } : { status: "succeeded" };
 }

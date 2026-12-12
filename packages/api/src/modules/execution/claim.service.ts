@@ -10,6 +10,8 @@ export type ClaimedTask = {
   output: unknown;
   attemptCount: number;
   deadlineAt: string;
+  /** worker that holds the lease; every write is conditioned on still holding it */
+  claimedBy: string;
 };
 
 type RawResult = { rows: Record<string, unknown>[] };
@@ -118,6 +120,7 @@ export async function claimTasks(
           output: row.output ?? null,
           attemptCount: Number(row.attempt_count),
           deadlineAt: new Date(row.deadline_at as string).toISOString(),
+          claimedBy: workerId,
         })),
       );
     }
