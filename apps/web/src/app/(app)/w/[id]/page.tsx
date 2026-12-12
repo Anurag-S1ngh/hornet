@@ -12,6 +12,7 @@ import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { EditDetailsForm } from "@/components/edit-details";
+import { MembersPanel } from "@/components/members-panel";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
@@ -328,6 +329,8 @@ export default function WorkspacePage() {
           </ul>
         )}
       </section>
+
+      <MembersPanel workspaceId={workspaceId} myRole={workspace.data.role} />
     </div>
   );
 }
