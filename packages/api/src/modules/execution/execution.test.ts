@@ -1,19 +1,48 @@
 import { describe, expect, test } from "bun:test";
 
-import { isPrivateHost } from "../../lib/private-host";
+import { assertPublicHost, isBlockedAddress } from "../../lib/private-host";
 
 import { backoffMs, callAgent } from "./agent-client";
 import { normalizeError } from "./runner.service";
 
 describe("agent client", () => {
-  test("blocks private hosts", () => {
-    expect(isPrivateHost("localhost")).toBe(true);
-    expect(isPrivateHost("127.0.0.1")).toBe(true);
-    expect(isPrivateHost("10.1.2.3")).toBe(true);
-    expect(isPrivateHost("172.20.0.1")).toBe(true);
-    expect(isPrivateHost("192.168.1.1")).toBe(true);
-    expect(isPrivateHost("169.254.169.254")).toBe(true);
-    expect(isPrivateHost("agent.example.com")).toBe(false);
+  test("blocks private and special-purpose addresses, including the known bypasses", async () => {
+    const blockedHosts = [
+      "localhost",
+      "127.0.0.1",
+      "10.1.2.3",
+      "172.20.0.1",
+      "192.168.1.1",
+      "169.254.169.254",
+      "0.0.0.0",
+      "100.64.0.1",
+      new URL("http://[::ffff:127.0.0.1]/").hostname, // normalized to [::ffff:7f00:1]
+      new URL("http://[::ffff:169.254.169.254]/").hostname,
+      "[::1]",
+      "[fd00::1]",
+      "[fe80::1]",
+      "metadata.internal",
+    ];
+    for (const host of blockedHosts) {
+      await expect(assertPublicHost(host), host).rejects.toThrow("private host");
+    }
+
+    expect(isBlockedAddress("93.184.215.14")).toBe(false);
+    expect(isBlockedAddress("2606:4700::1111")).toBe(false);
+  });
+
+  test("an unreachable or private agent endpoint is not retried", async () => {
+    for (const endpoint of ["not a url", "ftp://agent.example.com", "http://0.0.0.0/run"]) {
+      const error = await callAgent(
+        { endpoint },
+        { taskId: "t", attempt: 1, input: {}, expected: null },
+        1000,
+      ).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error, endpoint).toMatchObject({ kind: "invalid_config", retryable: false });
+    }
   });
 
   test("backoff grows and stays capped with jitter", () => {
@@ -37,10 +66,10 @@ describe("normalizeError", () => {
     }
 
     expect(normalizeError(thrown)).toEqual({
-      kind: "network",
+      kind: "invalid_config",
       message: "Agent endpoint is not a valid URL",
       status: undefined,
-      retryable: true,
+      retryable: false,
     });
   });
 

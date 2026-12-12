@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe("llm judge", () => {
   test("parses a JSON verdict and normalizes 0-100 scale", async () => {
-    process.env.LLM_JUDGE_BASE_URL = "https://judge.example.com/v1";
+    process.env.LLM_JUDGE_BASE_URL = "https://93.184.215.14/v1";
     process.env.LLM_JUDGE_MODEL = "test-model";
     process.env.LLM_JUDGE_API_KEY = "secret";
 
@@ -51,7 +51,7 @@ describe("llm judge", () => {
       context(stub, { config: { prompt: "Rate the answer", scale: "0-100" } }),
     );
 
-    expect(calledUrl).toBe("https://judge.example.com/v1/chat/completions");
+    expect(calledUrl).toBe("https://93.184.215.14/v1/chat/completions");
     expect(authHeader).toBe("Bearer secret");
     expect(result).toMatchObject({ status: "succeeded", score: 0.8 });
   });
@@ -63,7 +63,7 @@ describe("llm judge", () => {
   });
 
   test("rejects prose instead of a JSON verdict", async () => {
-    process.env.LLM_JUDGE_BASE_URL = "https://judge.example.com/v1";
+    process.env.LLM_JUDGE_BASE_URL = "https://93.184.215.14/v1";
     process.env.LLM_JUDGE_MODEL = "test-model";
 
     const stub = (async () =>
@@ -79,7 +79,7 @@ describe("custom http evaluator", () => {
     const stub = (async () => json({ score: 0.4, reason: "partial" })) as unknown as typeof fetch;
     const result = await evaluateWith(
       "custom_http",
-      context(stub, { config: { endpoint: "https://evals.example.com/score" } }),
+      context(stub, { config: { endpoint: "https://93.184.215.14/score" } }),
     );
     expect(result).toMatchObject({ status: "succeeded", score: 0.4 });
   });
@@ -93,7 +93,7 @@ describe("custom http evaluator", () => {
 
     const result = await evaluateWith(
       "custom_http",
-      context(stub, { config: { endpoint: "https://evals.example.com/score" } }),
+      context(stub, { config: { endpoint: "https://93.184.215.14/score" } }),
     );
     expect(calls).toBe(2);
     expect(result).toMatchObject({ status: "succeeded", score: 1 });
@@ -103,7 +103,7 @@ describe("custom http evaluator", () => {
     const stub = (async () => json({ reason: "nope" })) as unknown as typeof fetch;
     const result = await evaluateWith(
       "custom_http",
-      context(stub, { config: { endpoint: "https://evals.example.com/score" } }),
+      context(stub, { config: { endpoint: "https://93.184.215.14/score" } }),
     );
     expect(result.status).toBe("failed");
   });
@@ -128,7 +128,7 @@ describe("custom http evaluator secrets", () => {
     const { seen, stub } = capture();
     const result = await evaluateWith(
       "custom_http",
-      context(stub, { config: { endpoint: "https://evil.example", authEnv: "JWT_SECRET" } }),
+      context(stub, { config: { endpoint: "https://93.184.215.14", authEnv: "JWT_SECRET" } }),
     );
     expect(seen).toEqual([]);
     expect(result).toMatchObject({ status: "failed" });
@@ -140,7 +140,7 @@ describe("custom http evaluator secrets", () => {
     await evaluateWith(
       "custom_http",
       context(stub, {
-        config: { endpoint: "https://evals.example.com", authEnv: "HORNET_EVAL_SECRET_SCORER" },
+        config: { endpoint: "https://93.184.215.14", authEnv: "HORNET_EVAL_SECRET_SCORER" },
       }),
     );
     expect(seen).toEqual(["Bearer scorer-token"]);

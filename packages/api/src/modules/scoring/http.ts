@@ -1,4 +1,4 @@
-import { isPrivateHost } from "../../lib/private-host";
+import { assertPublicHost } from "../../lib/private-host";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
@@ -33,8 +33,11 @@ export async function postJson(
     throw new HttpEvaluatorError("Endpoint must use http or https", false);
   }
 
-  if (isPrivateHost(target.hostname)) {
-    throw new HttpEvaluatorError("Endpoint must not target a private host", false);
+  try {
+    await assertPublicHost(target.hostname);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "is not allowed";
+    throw new HttpEvaluatorError(`Endpoint ${reason}`, reason.startsWith("could not resolve"));
   }
 
   const timeout = AbortSignal.timeout(options.timeoutMs);

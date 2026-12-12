@@ -1,11 +1,18 @@
-import { isPrivateHost } from "../../lib/private-host";
+import { assertPublicHost } from "../../lib/private-host";
 
 export type AgentConfig = {
   endpoint: string;
   headers?: Record<string, string>;
 };
 
-export type AgentErrorKind = "timeout" | "network" | "http_4xx" | "http_5xx" | "invalid_output";
+export type AgentErrorKind =
+  | "timeout"
+  | "network"
+  | "http_4xx"
+  | "http_5xx"
+  | "invalid_output"
+  // the agent version's config can never work; retrying would only burn attempts
+  | "invalid_config";
 
 export type AgentError = {
   kind: AgentErrorKind;
@@ -36,15 +43,22 @@ export async function callAgent(
   try {
     url = new URL(config.endpoint);
   } catch {
-    throw agentError("network", "Agent endpoint is not a valid URL");
+    throw agentError("invalid_config", "Agent endpoint is not a valid URL");
   }
 
   if (!["http:", "https:"].includes(url.protocol)) {
-    throw agentError("network", "Agent endpoint must use http or https");
+    throw agentError("invalid_config", "Agent endpoint must use http or https");
   }
 
-  if (isPrivateHost(url.hostname)) {
-    throw agentError("network", "Agent endpoint must not target a private host");
+  try {
+    await assertPublicHost(url.hostname);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "is not allowed";
+    // a name that doesn't resolve may be a transient DNS failure; a private target never changes
+    throw agentError(
+      reason.startsWith("could not resolve") ? "network" : "invalid_config",
+      `Agent endpoint ${reason}`,
+    );
   }
 
   const timeout = AbortSignal.timeout(timeoutMs);
