@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@hornet/ui/components/dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, LayoutDashboard, LogOut, MonitorX } from "lucide-react";
+import { ArrowUpRight, LayoutDashboard, LogOut, MonitorX, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -24,6 +24,7 @@ import { ModeToggle } from "./mode-toggle";
 const navItems = [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] as const;
 
 function currentSection(pathname: string) {
+  if (pathname.startsWith("/settings")) return "Account settings";
   if (pathname.includes("/api-keys")) return "API keys";
   if (pathname.includes("/compare")) return "Compare";
   if (pathname.includes("/experiments/")) return "Experiment detail";
@@ -82,6 +83,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <LogOut aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" className="min-w-56">
+          <DropdownMenuItem onClick={() => router.push("/settings")}>
+            <Settings aria-hidden="true" />
+            Account settings
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={handleLogout}>
             <LogOut aria-hidden="true" />
             Log out
