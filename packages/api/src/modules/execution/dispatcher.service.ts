@@ -100,15 +100,29 @@ export async function cancelExperiment(ctx: Context, userId: string, experimentI
   return { success: true as const };
 }
 
+const RETRYABLE_STATUSES = ["running", "failed", "completed", "cancelled"];
+
 export async function retryFailedTasks(ctx: Context, userId: string, experimentId: string) {
   const experiment = await findExperiment(ctx, experimentId);
   await requireProjectRole(ctx, userId, experiment.projectId, ["owner", "admin"]);
 
-  if (!["running", "failed", "completed", "cancelling", "cancelled"].includes(experiment.status)) {
-    throw conflict("Experiment has no failed tasks to retry");
-  }
-
   await ctx.db.transaction(async (tx) => {
+    // Decide from the status under a row lock: the finalizer may be completing the run right now,
+    // and requeued tasks are only claimed while the experiment is running.
+    const [locked] = await tx
+      .select({ status: experimentsTable.status })
+      .from(experimentsTable)
+      .where(eq(experimentsTable.id, experimentId))
+      .for("update");
+
+    if (!locked || !RETRYABLE_STATUSES.includes(locked.status)) {
+      throw conflict(
+        locked?.status === "cancelling"
+          ? "Wait for the cancellation to finish before retrying"
+          : "Experiment has no failed tasks to retry",
+      );
+    }
+
     await tx
       .update(evaluationTasksTable)
       .set({
@@ -126,7 +140,7 @@ export async function retryFailedTasks(ctx: Context, userId: string, experimentI
         ),
       );
 
-    if (experiment.status !== "running") {
+    if (locked.status !== "running") {
       await tx
         .update(experimentsTable)
         .set({ status: "running", completedAt: null, startedAt: new Date() })

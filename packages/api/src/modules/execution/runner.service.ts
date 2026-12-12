@@ -270,15 +270,25 @@ export async function reapExpiredLeases(db: Database) {
 export async function finalizeExperiments(db: Database) {
   return db.transaction(async (tx) => {
     const locked = await tx.execute(sql`
-      select id from experiments
+      select id, status from experiments
       where status in ('running', 'cancelling')
       order by id
       for update skip locked
     `);
     const lockedValue = Array.isArray(locked) ? locked[0] : locked;
-    const experiments = (lockedValue as { rows: { id: string }[] } | undefined)?.rows ?? [];
+    const experiments =
+      (lockedValue as { rows: { id: string; status: string }[] } | undefined)?.rows ?? [];
 
     for (const experiment of experiments) {
+      // Workers never claim tasks of a cancelling run, so a task that went back to pending after
+      // the cancel (a retryable failure racing it) would otherwise keep the run open forever.
+      if (experiment.status === "cancelling") {
+        await tx.execute(sql`
+          update evaluation_tasks set status = 'skipped', finished_at = now(), next_run_at = now()
+          where experiment_id = ${experiment.id} and status = 'pending'
+        `);
+      }
+
       const counts = await tx.execute(sql`
         select e.status,
                count(t.id) filter (where t.status in ('pending', 'queued', 'running', 'evaluating'))::int as active,
