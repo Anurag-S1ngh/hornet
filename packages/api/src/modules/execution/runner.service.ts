@@ -18,11 +18,13 @@ import { evaluateWith } from "../scoring/registry";
 
 type Failure = { kind: string; message: string; status?: number; retryable: boolean };
 
-function normalizeError(error: unknown): Failure {
+export function normalizeError(error: unknown): Failure {
+  // agent client errors are plain objects, not Error instances, so read message structurally
   const candidate = error as Partial<AgentError> | undefined;
+  const message = (error as { message?: unknown } | null | undefined)?.message;
   return {
     kind: candidate?.kind ?? "internal",
-    message: error instanceof Error ? error.message : "Unknown task error",
+    message: typeof message === "string" && message ? message : "Unknown task error",
     status: candidate?.status,
     retryable: candidate?.retryable ?? false,
   };

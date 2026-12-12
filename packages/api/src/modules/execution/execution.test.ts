@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import { isPrivateHost } from "../../lib/private-host";
 
-import { backoffMs } from "./agent-client";
+import { backoffMs, callAgent } from "./agent-client";
+import { normalizeError } from "./runner.service";
 
 describe("agent client", () => {
   test("blocks private hosts", () => {
@@ -19,5 +20,38 @@ describe("agent client", () => {
     expect(backoffMs(1)).toBeGreaterThanOrEqual(1000);
     expect(backoffMs(1)).toBeLessThan(1300);
     expect(backoffMs(10)).toBeLessThan(300_500);
+  });
+});
+
+describe("normalizeError", () => {
+  test("keeps the message and kind of agent client errors, which are plain objects", async () => {
+    let thrown: unknown;
+    try {
+      await callAgent(
+        { endpoint: "not a url" },
+        { taskId: "t", attempt: 1, input: {}, expected: null },
+        1000,
+      );
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(normalizeError(thrown)).toEqual({
+      kind: "network",
+      message: "Agent endpoint is not a valid URL",
+      status: undefined,
+      retryable: true,
+    });
+  });
+
+  test("keeps the message of a thrown Error", () => {
+    expect(normalizeError(new Error("boom"))).toMatchObject({ kind: "internal", message: "boom" });
+  });
+
+  test("falls back for values with no message", () => {
+    expect(normalizeError(undefined)).toMatchObject({
+      kind: "internal",
+      message: "Unknown task error",
+    });
   });
 });
