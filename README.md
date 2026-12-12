@@ -126,7 +126,24 @@ Built-in kinds:
 
 `custom_http` receives `{ taskId, input, expected, output, metadata, config }` and must return `{ score, passed?, reason?, metadata? }`. Use `authEnv` to name a worker environment variable holding the bearer token; secrets stay out of the database. The name must start with `HORNET_EVAL_SECRET_` (for example `HORNET_EVAL_SECRET_SCORER`), so an evaluator can never forward other server secrets such as `JWT_SECRET` or `DATABASE_URL`.
 
-The LLM judge reads `LLM_JUDGE_BASE_URL`, `LLM_JUDGE_API_KEY`, and `LLM_JUDGE_MODEL` from the worker environment. It replies with strict JSON `{ "score": number, "reason": string }`.
+The LLM judge reads `LLM_JUDGE_BASE_URL`, `LLM_JUDGE_API_KEY`, and `LLM_JUDGE_MODEL` from the worker environment and calls `<base>/chat/completions`, so any OpenAI-compatible provider works. The judge must reply with JSON `{ "score": number, "reason": string }`; an evaluator's `model` overrides `LLM_JUDGE_MODEL`.
+
+To try it for free with a local model through [Ollama](https://ollama.com):
+
+```bash
+ollama pull llama3.2          # about 2 GB
+ollama serve                  # if it isn't already running
+```
+
+then add to `apps/server/.env` and restart the worker:
+
+```bash
+LLM_JUDGE_BASE_URL=http://localhost:11434/v1
+LLM_JUDGE_MODEL=llama3.2
+ALLOW_PRIVATE_AGENT_HOSTS=true   # lets the worker call localhost
+```
+
+For a hosted provider, set its base URL and model plus `LLM_JUDGE_API_KEY` instead (for example `https://api.openai.com/v1`).
 
 Scoring runs inside the worker after the agent output is stored. The lease is extended by `EVALUATION_BUDGET_MS` (default `30000`) so a slow judge is never reclaimed mid-evaluation. A low score does not fail the task; only an evaluator infrastructure error does.
 

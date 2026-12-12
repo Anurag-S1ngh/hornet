@@ -26,6 +26,13 @@ const CONFIG_TEMPLATES: Record<string, unknown> = {
   custom_http: { endpoint: "https://evals.example.com/score" },
 };
 
+const KIND_HINTS: Record<string, string> = {
+  llm_judge:
+    "Scored by the model configured on the worker (LLM_JUDGE_BASE_URL and LLM_JUDGE_MODEL; any OpenAI-compatible API, including a local Ollama). Without one, results show as failed. Optional: model, scale (0-1 or 0-100), timeoutMs.",
+  custom_http:
+    "POSTs each output to your endpoint. To send a bearer token, set authEnv to a worker variable named HORNET_EVAL_SECRET_… .",
+};
+
 function templateFor(kind: string) {
   return JSON.stringify(CONFIG_TEMPLATES[kind] ?? {}, null, 2);
 }
@@ -252,7 +259,7 @@ function EvaluatorRow({
                 label="Config (JSON)"
                 value={config}
                 onChange={setConfig}
-                hint="Validated against the kind schema when saved."
+                hint={KIND_HINTS[kind] ?? "Validated against the kind schema when saved."}
               />
               <div className="flex justify-end">
                 <Button

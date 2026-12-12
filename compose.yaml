@@ -55,6 +55,9 @@ services:
     environment:
       <<: *app-env
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-10}
+      LLM_JUDGE_BASE_URL: ${LLM_JUDGE_BASE_URL:-}
+      LLM_JUDGE_MODEL: ${LLM_JUDGE_MODEL:-}
+      LLM_JUDGE_API_KEY: ${LLM_JUDGE_API_KEY:-}
     # SIGTERM drains in-flight tasks for up to 30s before exiting
     stop_grace_period: 35s
     depends_on:
