@@ -5,11 +5,13 @@ import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { Textarea } from "@hornet/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Database, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Database, History, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { DatasetVersions } from "@/components/dataset-versions";
+import { EditButton, EditDetailsForm } from "@/components/edit-details";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
 import { useTRPC } from "@/utils/trpc";
@@ -69,12 +71,15 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [versionFor, setVersionFor] = useState<string | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [items, setItems] = useState(EXAMPLE_ITEMS);
 
   const datasets = useQuery(trpc.datasets.list.queryOptions({ projectId }));
   const createDataset = useMutation(trpc.datasets.create.mutationOptions());
   const deleteDataset = useMutation(trpc.datasets.delete.mutationOptions());
   const createVersion = useMutation(trpc.datasets.createVersion.mutationOptions());
+  const updateDataset = useMutation(trpc.datasets.update.mutationOptions());
   const itemsList = datasets.data ?? [];
   const parsedItems = parseItems(items);
 
@@ -108,6 +113,20 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
           refresh();
         },
         onError: (error) => toast.error(deleteErrorMessage(error, "dataset")),
+      },
+    );
+  }
+
+  function handleSave(datasetId: string, changes: { name?: string; description?: string | null }) {
+    updateDataset.mutate(
+      { id: datasetId, ...changes },
+      {
+        onSuccess: () => {
+          toast.success("Dataset updated");
+          setEditingId(null);
+          refresh();
+        },
+        onError: (error) => toast.error(error.message),
       },
     );
   }
@@ -230,56 +249,89 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
               key={dataset.id}
               className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5"
             >
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
-                    <Database className="size-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
-                      {dataset.name}
-                    </p>
-                    <p className="mt-1 break-words text-sm leading-5 text-muted-foreground">
-                      {dataset.description ?? "Versioned evaluation test cases."}
-                    </p>
-                    <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground">
-                      Created{" "}
-                      {new Date(dataset.createdAt).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </p>
+              {editingId === dataset.id ? (
+                <EditDetailsForm
+                  id={`dataset-edit-${dataset.id}`}
+                  initial={dataset}
+                  pending={updateDataset.isPending}
+                  onSave={(changes) => handleSave(dataset.id, changes)}
+                  onCancel={() => setEditingId(null)}
+                />
+              ) : (
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
+                      <Database className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                        {dataset.name}
+                      </p>
+                      <p className="mt-1 break-words text-sm leading-5 text-muted-foreground">
+                        {dataset.description ?? "Versioned evaluation test cases."}
+                      </p>
+                      <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground">
+                        Created{" "}
+                        {new Date(dataset.createdAt).toLocaleDateString(undefined, {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-expanded={historyFor === dataset.id}
+                      aria-controls={`versions-${dataset.id}`}
+                      onClick={() =>
+                        setHistoryFor((current) => (current === dataset.id ? null : dataset.id))
+                      }
+                    >
+                      <History data-icon="inline-start" />
+                      Versions
+                    </Button>
+                    {canWrite ? (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-expanded={versionFor === dataset.id}
+                          aria-controls={`version-form-${dataset.id}`}
+                          onClick={() =>
+                            setVersionFor((current) => (current === dataset.id ? null : dataset.id))
+                          }
+                        >
+                          {versionFor === dataset.id ? (
+                            <ChevronUp data-icon="inline-start" />
+                          ) : (
+                            <ChevronDown data-icon="inline-start" />
+                          )}
+                          New version
+                        </Button>
+                        <EditButton name={dataset.name} onClick={() => setEditingId(dataset.id)} />
+                        <ConfirmDelete
+                          name={dataset.name}
+                          onConfirm={() => handleDelete(dataset.id)}
+                          pending={deleteDataset.isPending}
+                        />
+                      </>
+                    ) : null}
                   </div>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                  {canWrite ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-expanded={versionFor === dataset.id}
-                        aria-controls={`version-form-${dataset.id}`}
-                        onClick={() =>
-                          setVersionFor((current) => (current === dataset.id ? null : dataset.id))
-                        }
-                      >
-                        {versionFor === dataset.id ? (
-                          <ChevronUp data-icon="inline-start" />
-                        ) : (
-                          <ChevronDown data-icon="inline-start" />
-                        )}
-                        New version
-                      </Button>
-                      <ConfirmDelete
-                        name={dataset.name}
-                        onConfirm={() => handleDelete(dataset.id)}
-                        pending={deleteDataset.isPending}
-                      />
-                    </>
-                  ) : null}
+              )}
+
+              {historyFor === dataset.id ? (
+                <div
+                  id={`versions-${dataset.id}`}
+                  className="mt-5 space-y-3 rounded-md border border-foreground/10 bg-muted/25 p-4"
+                >
+                  <p className="label-caps">Versions</p>
+                  <DatasetVersions datasetId={dataset.id} />
                 </div>
-              </div>
+              ) : null}
 
               {versionFor === dataset.id ? (
                 <form
