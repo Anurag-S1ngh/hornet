@@ -30,3 +30,15 @@ export const logoutOutput = z.object({
 
 export type SignupInput = z.infer<typeof signupInput>;
 export type LoginInput = z.infer<typeof loginInput>;
+
+export const requestPasswordResetInput = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+});
+
+export const resetPasswordInput = z.object({
+  token: z.string().min(20).max(200),
+  password: passwordSchema,
+});
+
+export type RequestPasswordResetInput = z.infer<typeof requestPasswordResetInput>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordInput>;

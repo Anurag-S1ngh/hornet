@@ -7,11 +7,14 @@ import {
   refresh,
   signup,
 } from "../../modules/auth/auth.service";
+import { requestPasswordReset, resetPassword } from "../../modules/auth/password-reset.service";
 import {
   authResultOutput,
   authUserOutput,
   loginInput,
   logoutOutput,
+  requestPasswordResetInput,
+  resetPasswordInput,
   signupInput,
 } from "../../modules/auth/auth.schema";
 import { publicProcedure, router } from "../init";
@@ -32,5 +35,13 @@ export const authRouter = router({
     .output(logoutOutput)
     .mutation(({ ctx }) => logoutAll(ctx, ctx.user.id)),
   session: publicProcedure.output(authUserOutput.nullable()).query(({ ctx }) => getSession(ctx)),
+  requestPasswordReset: publicProcedure
+    .input(requestPasswordResetInput)
+    .output(logoutOutput)
+    .mutation(({ ctx, input }) => requestPasswordReset(ctx, input)),
+  resetPassword: publicProcedure
+    .input(resetPasswordInput)
+    .output(logoutOutput)
+    .mutation(({ ctx, input }) => resetPassword(ctx, input)),
   me: protectedProcedure.output(authUserOutput).query(({ ctx }) => getProfile(ctx, ctx.user.id)),
 });
