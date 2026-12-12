@@ -33,6 +33,8 @@ export function JsonEditor({
       <div className="flex items-center justify-between">
         <Label htmlFor={id}>{label}</Label>
         <span
+          aria-live="polite"
+          id={`${id}-status`}
           className={`font-mono text-xs ${valid ? "text-muted-foreground" : "text-red-600 dark:text-red-400"}`}
         >
           {valid ? "valid JSON" : "invalid JSON"}
@@ -46,8 +48,13 @@ export function JsonEditor({
         spellCheck={false}
         className="font-mono text-xs"
         aria-invalid={!valid}
+        aria-describedby={`${id}-status${hint ? ` ${id}-hint` : ""}`}
       />
-      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-xs leading-5 text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

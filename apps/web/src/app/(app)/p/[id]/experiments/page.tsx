@@ -4,14 +4,16 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Plus, Trash2 } from "lucide-react";
+import { ArrowUpRight, FlaskConical, Plus, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
+import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
 type EvaluatorVersion = {
@@ -21,6 +23,12 @@ type EvaluatorVersion = {
   version: number;
   kind: string;
 };
+
+function boundedInteger(raw: string, fallback: number, min: number, max: number) {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(value)));
+}
 
 export default function ExperimentsPage() {
   const { project, canWrite } = useProject();
@@ -74,11 +82,16 @@ export default function ExperimentsPage() {
   }
 
   function toggleEvaluator(version: EvaluatorVersion) {
-    setSelected((current) =>
-      current.some((entry) => entry.id === version.id)
-        ? current.filter((entry) => entry.id !== version.id)
-        : [...current, { id: version.id, threshold: "0.5" }],
-    );
+    setSelected((current) => {
+      if (current.some((entry) => entry.id === version.id)) {
+        return current.filter((entry) => entry.id !== version.id);
+      }
+      if (current.length >= 20) {
+        toast.error("An experiment can use at most 20 evaluator versions");
+        return current;
+      }
+      return [...current, { id: version.id, threshold: "0.5" }];
+    });
   }
 
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
@@ -95,12 +108,12 @@ export default function ExperimentsPage() {
     createExperiment.mutate(
       {
         projectId: project.id,
-        name,
+        name: name.trim(),
         datasetVersionId,
         agentVersionId,
-        concurrencyLimit: Math.max(1, Number(concurrency) || 10),
-        timeoutMs: Math.max(1, Number(timeoutMs) || 30000),
-        maxRetries: Math.max(0, Number(maxRetries) || 0),
+        concurrencyLimit: boundedInteger(concurrency, 10, 1, 1000),
+        timeoutMs: boundedInteger(timeoutMs, 30000, 1, 600000),
+        maxRetries: boundedInteger(maxRetries, 2, 0, 10),
         evaluators: selected.map((entry, position) => ({
           evaluatorVersionId: entry.id,
           position,
@@ -134,32 +147,32 @@ export default function ExperimentsPage() {
   }
 
   return (
-    <section>
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-display text-2xl tracking-tight">Experiments</h2>
-        <div className="flex items-center gap-4">
-          <p className="label-caps">{items.length} total</p>
-          {canWrite ? (
+    <section aria-labelledby="experiments-title">
+      <SectionHeading
+        id="experiments-title"
+        title="Experiments"
+        description="Pin a dataset version, agent version, and scoring rules. Run them together, then inspect every result."
+        count={experiments.data ? items.length : undefined}
+        action={
+          canWrite ? (
             <Button
-              size="sm"
               variant={showForm ? "outline" : "default"}
               onClick={() => setShowForm((open) => !open)}
+              aria-expanded={showForm}
+              aria-controls="experiment-create-form"
             >
-              <Plus data-icon="inline-start" />
-              {showForm ? "Cancel" : "New experiment"}
+              {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+              {showForm ? "Close form" : "New experiment"}
             </Button>
-          ) : null}
-        </div>
-      </div>
-
-      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        An experiment pins a dataset version, an agent version, and one or more evaluators.
-      </p>
+          ) : null
+        }
+      />
 
       {showForm && canWrite ? (
         <form
+          id="experiment-create-form"
           onSubmit={handleCreate}
-          className="mt-6 space-y-6 border border-foreground/10 bg-card p-6"
+          className="form-panel mt-6 space-y-7 p-5 sm:p-6"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
@@ -261,7 +274,9 @@ export default function ExperimentsPage() {
               <p id="experiment-evaluators-label" className="label-caps">
                 Evaluators
               </p>
-              <p className="font-mono text-xs text-muted-foreground">{selected.length} selected</p>
+              <p className="font-mono text-xs text-muted-foreground">
+                {selected.length} / 20 selected
+              </p>
             </div>
             {groupedVersions.size === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -276,11 +291,15 @@ export default function ExperimentsPage() {
                       {group.versions.map((version) => {
                         const entry = selected.find((item) => item.id === version.id);
                         return (
-                          <div key={version.id} className="flex items-center gap-4">
-                            <label className="flex flex-1 items-center gap-2 text-sm">
+                          <div
+                            key={version.id}
+                            className="flex flex-wrap items-center gap-x-4 gap-y-3"
+                          >
+                            <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
                               <input
                                 type="checkbox"
                                 checked={Boolean(entry)}
+                                disabled={!entry && selected.length >= 20}
                                 onChange={() => toggleEvaluator(version)}
                                 className="size-4 accent-foreground"
                               />
@@ -333,6 +352,8 @@ export default function ExperimentsPage() {
                 id="experiment-concurrency"
                 type="number"
                 min={1}
+                max={1000}
+                step={1}
                 value={concurrency}
                 onChange={(event) => setConcurrency(event.target.value)}
               />
@@ -343,6 +364,8 @@ export default function ExperimentsPage() {
                 id="experiment-timeout"
                 type="number"
                 min={1}
+                max={600000}
+                step={1}
                 value={timeoutMs}
                 onChange={(event) => setTimeoutMs(event.target.value)}
               />
@@ -353,38 +376,69 @@ export default function ExperimentsPage() {
                 id="experiment-retries"
                 type="number"
                 min={0}
+                max={10}
+                step={1}
                 value={maxRetries}
                 onChange={(event) => setMaxRetries(event.target.value)}
               />
             </div>
           </div>
 
-          <div className="flex justify-end">
-            <Button type="submit" disabled={createExperiment.isPending}>
-              {createExperiment.isPending ? "Creating..." : "Create experiment"}
+          <div className="flex flex-col items-stretch gap-3 border-t border-foreground/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-muted-foreground">
+              You can review the configuration before starting the run.
+            </p>
+            <Button
+              type="submit"
+              disabled={
+                createExperiment.isPending ||
+                !name.trim() ||
+                !datasetVersionId ||
+                !agentVersionId ||
+                selected.length === 0
+              }
+            >
+              {createExperiment.isPending ? "Creating…" : "Create experiment"}
             </Button>
           </div>
+          {createExperiment.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {createExperiment.error.message}
+            </p>
+          ) : null}
         </form>
       ) : null}
 
       {experiments.isLoading ? (
-        <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading experiments">
-          {[0, 1].map((row) => (
-            <div key={row} className="h-16 animate-pulse bg-muted" />
-          ))}
-        </div>
+        <ListSkeleton label="Loading experiments" />
+      ) : experiments.isError ? (
+        <QueryError
+          error={experiments.error}
+          onRetry={() => void experiments.refetch()}
+          pending={experiments.isRefetching}
+        />
       ) : items.length === 0 ? (
-        <div className="mt-6 border border-foreground/10 bg-card px-6 py-14 text-center">
-          <h3 className="font-display text-2xl tracking-tight">No experiments yet</h3>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-            Pin a dataset version, agent version, and evaluators to measure quality.
-          </p>
-        </div>
+        <EmptyState
+          icon={FlaskConical}
+          title="Ready for your first run"
+          description="Choose a dataset version, agent version, and at least one evaluator to create a reproducible experiment."
+          action={
+            canWrite ? (
+              <Button onClick={() => setShowForm(true)}>
+                <Plus data-icon="inline-start" />
+                New experiment
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
+        <ul className="mt-6 space-y-3">
           {items.map((experiment) => (
-            <li key={experiment.id} className="px-2 py-5">
-              <div className="flex items-center justify-between gap-6">
+            <li
+              key={experiment.id}
+              className="rounded-lg border border-foreground/8 bg-card p-4 transition-colors hover:border-brand/30 sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-4">
                 <Link
                   href={`/p/${project.id}/experiments/${experiment.id}` as Route}
                   className="min-w-0 flex-1"
@@ -407,15 +461,11 @@ export default function ExperimentsPage() {
                     <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden />
                   </Link>
                   {canWrite ? (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Delete ${experiment.name}`}
-                      onClick={() => handleDelete(experiment.id)}
-                      disabled={deleteExperiment.isPending}
-                    >
-                      <Trash2 />
-                    </Button>
+                    <ConfirmDelete
+                      name={experiment.name}
+                      onConfirm={() => handleDelete(experiment.id)}
+                      pending={deleteExperiment.isPending}
+                    />
                   ) : null}
                 </div>
               </div>

@@ -4,6 +4,7 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,6 +13,10 @@ import { useTRPC } from "@/utils/trpc";
 
 type AuthFormProps = {
   mode: "login" | "signup";
+};
+
+type AuthResult = {
+  user: { id: string; email: string; name: string };
 };
 
 export default function AuthForm({ mode }: AuthFormProps) {
@@ -26,12 +31,13 @@ export default function AuthForm({ mode }: AuthFormProps) {
   const login = useMutation(trpc.auth.login.mutationOptions());
   const signup = useMutation(trpc.auth.signup.mutationOptions());
   const mutation = mode === "login" ? login : signup;
-
   const isSignup = mode === "signup";
 
-  function handleSuccess() {
-    queryClient.invalidateQueries({ queryKey: trpc.auth.session.queryKey() });
-    queryClient.invalidateQueries({ queryKey: trpc.auth.me.queryKey() });
+  function handleSuccess(result: AuthResult) {
+    // Seed the session before navigation so a cached logged-out response cannot
+    // redirect the user back to this form while the session query refetches.
+    queryClient.setQueryData(trpc.auth.session.queryKey(), result.user);
+    queryClient.setQueryData(trpc.auth.me.queryKey(), result.user);
     router.push("/dashboard");
     router.refresh();
   }
@@ -44,15 +50,21 @@ export default function AuthForm({ mode }: AuthFormProps) {
     event.preventDefault();
 
     if (isSignup) {
-      signup.mutate({ name, email, password }, { onSuccess: handleSuccess, onError: handleError });
+      signup.mutate(
+        { name: name.trim(), email: email.trim(), password },
+        { onSuccess: handleSuccess, onError: handleError },
+      );
       return;
     }
 
-    login.mutate({ email, password }, { onSuccess: handleSuccess, onError: handleError });
+    login.mutate(
+      { email: email.trim(), password },
+      { onSuccess: handleSuccess, onError: handleError },
+    );
   }
 
   return (
-    <form className="space-y-4" onSubmit={handleSubmit}>
+    <form className="space-y-5" onSubmit={handleSubmit}>
       {isSignup ? (
         <div className="space-y-2">
           <Label htmlFor="name">Name</Label>
@@ -61,6 +73,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
             autoComplete="name"
             value={name}
             onChange={(event) => setName(event.target.value)}
+            placeholder="Ada Lovelace"
+            minLength={2}
+            maxLength={80}
             required
           />
         </div>
@@ -74,6 +89,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
+          placeholder="you@company.com"
           required
         />
       </div>
@@ -87,14 +103,29 @@ export default function AuthForm({ mode }: AuthFormProps) {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           minLength={8}
+          maxLength={128}
+          aria-describedby={isSignup ? "password-hint" : undefined}
           required
         />
+        {isSignup ? (
+          <p id="password-hint" className="text-xs leading-5 text-muted-foreground">
+            Use at least 8 characters.
+          </p>
+        ) : null}
       </div>
 
-      {mutation.error ? <p className="text-sm text-destructive">{mutation.error.message}</p> : null}
+      {mutation.error ? (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-sm text-destructive"
+        >
+          {mutation.error.message}
+        </p>
+      ) : null}
 
-      <Button className="w-full" type="submit" disabled={mutation.isPending}>
-        {mutation.isPending ? "Please wait..." : isSignup ? "Create account" : "Sign in"}
+      <Button className="w-full" size="lg" type="submit" disabled={mutation.isPending}>
+        {mutation.isPending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
+        {!mutation.isPending ? <ArrowRight data-icon="inline-end" /> : null}
       </Button>
     </form>
   );

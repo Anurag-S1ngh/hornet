@@ -1,32 +1,27 @@
 import Link from "next/link";
 
 import AuthForm from "@/components/auth-form";
-import SiteHeader from "@/components/site-header";
+import { AuthShell } from "@/components/auth-shell";
 
 export default function SignupPage() {
   return (
-    <div className="min-h-svh bg-background">
-      <SiteHeader />
-      <main className="flex items-start justify-center px-4 py-16">
-        <div className="w-full max-w-sm">
-          <p className="label-caps">Get started</p>
-          <h1 className="mt-3 font-sans text-4xl font-semibold leading-none tracking-[-0.04em]">
-            Create an account
-          </h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Start evaluating your agents against versioned datasets.
-          </p>
-          <div className="mt-8">
-            <AuthForm mode="signup" />
-          </div>
-          <p className="mt-6 text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link className="text-foreground underline underline-offset-4" href="/login">
-              Sign in
-            </Link>
-          </p>
-        </div>
-      </main>
-    </div>
+    <AuthShell
+      eyebrow="Start your evaluation loop"
+      title="Build agents with receipts."
+      description="Create your account and set up a reproducible foundation for every agent change you ship."
+      footer={
+        <p>
+          Already have an account?{" "}
+          <Link
+            className="inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline decoration-brand/50 underline-offset-4 hover:decoration-brand"
+            href="/login"
+          >
+            Sign in
+          </Link>
+        </p>
+      }
+    >
+      <AuthForm mode="signup" />
+    </AuthShell>
   );
 }

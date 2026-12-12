@@ -4,10 +4,12 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
+import { GitCompareArrows } from "lucide-react";
 import { useState } from "react";
 
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
+import { EmptyState, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
 type Mode = "experiments" | "versions";
@@ -125,6 +127,19 @@ export default function ComparePage() {
   const result = run?.mode === "versions" ? versionComparison.data : experimentComparison.data;
   const loading =
     run?.mode === "versions" ? versionComparison.isLoading : experimentComparison.isLoading;
+  const comparisonError =
+    run?.mode === "versions" ? versionComparison.error : experimentComparison.error;
+  const comparisonFailed =
+    run?.mode === "versions" ? versionComparison.isError : experimentComparison.isError;
+
+  function retryComparison() {
+    if (run?.mode === "versions") {
+      void versionComparison.refetch();
+    } else {
+      void experimentComparison.refetch();
+    }
+  }
+
   const activeIndex = result
     ? Math.min(activeCandidate, Math.max(result.candidates.length - 1, 0))
     : 0;
@@ -135,8 +150,10 @@ export default function ComparePage() {
   const runsWithExperiments = (versionRuns.data ?? []).filter((entry) => entry.latestExperiment);
 
   function startComparison() {
-    const delta = Math.min(1, Math.max(0, Number(minScoreDelta) || 0.05));
-    const sample = Math.max(1, Number(minSampleSize) || 20);
+    const parsedDelta = Number(minScoreDelta);
+    const parsedSample = Number(minSampleSize);
+    const delta = Number.isFinite(parsedDelta) ? Math.min(1, Math.max(0, parsedDelta)) : 0.05;
+    const sample = Number.isFinite(parsedSample) ? Math.max(1, Math.trunc(parsedSample)) : 20;
 
     if (mode === "experiments") {
       if (!baselineExperimentId || candidateExperiments.length === 0) return;
@@ -168,18 +185,18 @@ export default function ComparePage() {
   }
 
   return (
-    <section className="space-y-8">
-      <div>
-        <h2 className="font-display text-2xl tracking-tight">Compare</h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          Measure whether a new agent version improved or regressed against a baseline.
-        </p>
-      </div>
+    <section className="space-y-8" aria-labelledby="compare-title">
+      <SectionHeading
+        id="compare-title"
+        title="Compare"
+        description="Measure whether a new experiment or agent version improved, regressed, or stayed consistent against a baseline."
+      />
 
       <div className="flex gap-2">
         <Button
           size="sm"
           variant={mode === "experiments" ? "default" : "outline"}
+          aria-pressed={mode === "experiments"}
           onClick={() => {
             setMode("experiments");
             setRun(null);
@@ -191,6 +208,7 @@ export default function ComparePage() {
         <Button
           size="sm"
           variant={mode === "versions" ? "default" : "outline"}
+          aria-pressed={mode === "versions"}
           onClick={() => {
             setMode("versions");
             setRun(null);
@@ -201,7 +219,7 @@ export default function ComparePage() {
         </Button>
       </div>
 
-      <div className="space-y-4 border border-foreground/10 bg-card p-6">
+      <div className="form-panel space-y-5 p-5 sm:p-6">
         {mode === "experiments" ? (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
@@ -223,9 +241,11 @@ export default function ComparePage() {
                 ))}
               </select>
             </div>
-            <div className="space-y-2">
-              <Label>Candidates (max 5)</Label>
-              <div className="max-h-40 space-y-2 overflow-auto border border-foreground/10 p-3">
+            <div className="space-y-2" role="group" aria-labelledby="experiment-candidates-label">
+              <p id="experiment-candidates-label" className="text-sm font-medium">
+                Candidates (max 5)
+              </p>
+              <div className="max-h-48 space-y-2 overflow-auto rounded-md border border-foreground/10 bg-background p-3">
                 {availableExperiments.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Select a baseline first.</p>
                 ) : (
@@ -279,7 +299,12 @@ export default function ComparePage() {
               <select
                 id="compare-baseline-version"
                 value={baselineVersionId}
-                onChange={(event) => setBaselineVersionId(event.target.value)}
+                onChange={(event) => {
+                  setBaselineVersionId(event.target.value);
+                  setCandidateVersions((current) =>
+                    current.filter((id) => id !== event.target.value),
+                  );
+                }}
                 className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
                 disabled={!agentId}
               >
@@ -291,9 +316,15 @@ export default function ComparePage() {
                 ))}
               </select>
             </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Candidates (blank = automatic)</Label>
-              <div className="max-h-40 space-y-2 overflow-auto border border-foreground/10 p-3">
+            <div
+              className="space-y-2 sm:col-span-2"
+              role="group"
+              aria-labelledby="version-candidates-label"
+            >
+              <p id="version-candidates-label" className="text-sm font-medium">
+                Candidates (up to 5; blank = automatic)
+              </p>
+              <div className="max-h-48 space-y-2 overflow-auto rounded-md border border-foreground/10 bg-background p-3">
                 {runsWithExperiments.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Select an agent first.</p>
                 ) : (
@@ -307,6 +338,10 @@ export default function ComparePage() {
                         <input
                           type="checkbox"
                           checked={candidateVersions.includes(entry.agentVersion.id)}
+                          disabled={
+                            !candidateVersions.includes(entry.agentVersion.id) &&
+                            candidateVersions.length >= 5
+                          }
                           onChange={() =>
                             toggle(candidateVersions, entry.agentVersion.id, setCandidateVersions)
                           }
@@ -342,6 +377,7 @@ export default function ComparePage() {
               id="compare-sample"
               type="number"
               min={1}
+              step={1}
               value={minSampleSize}
               onChange={(event) => setMinSampleSize(event.target.value)}
             />
@@ -362,7 +398,17 @@ export default function ComparePage() {
       </div>
 
       {loading ? (
-        <div className="h-32 animate-pulse bg-muted" aria-busy="true" aria-label="Comparing" />
+        <div
+          className="h-32 animate-pulse rounded-lg bg-muted"
+          aria-busy="true"
+          aria-label="Comparing"
+        />
+      ) : comparisonFailed ? (
+        <QueryError
+          title="We couldn’t complete this comparison"
+          error={comparisonError}
+          onRetry={retryComparison}
+        />
       ) : result && candidate ? (
         <div className="space-y-8">
           {run?.mode === "versions" &&
@@ -558,11 +604,17 @@ export default function ComparePage() {
           </div>
         </div>
       ) : run ? (
-        <p className="text-sm text-muted-foreground">No comparison data returned.</p>
+        <EmptyState
+          icon={GitCompareArrows}
+          title="No comparison data"
+          description="These selections don’t have enough comparable results yet. Try another baseline or run more experiments."
+        />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Choose a baseline and candidates, then compare.
-        </p>
+        <EmptyState
+          icon={GitCompareArrows}
+          title="Find the signal in the change"
+          description="Choose a baseline and one or more candidates above. Hornet will pair test cases and surface improvements, regressions, and evaluator deltas."
+        />
       )}
     </section>
   );

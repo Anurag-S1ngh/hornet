@@ -4,12 +4,14 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, FolderGit2, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
 export default function WorkspacePage() {
@@ -22,11 +24,9 @@ export default function WorkspacePage() {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const workspace = useQuery(trpc.workspaces.get.queryOptions({ id: workspaceId }));
   const projects = useQuery(trpc.projects.list.queryOptions({ workspaceId }));
-
   const createProject = useMutation(trpc.projects.create.mutationOptions());
   const deleteProject = useMutation(trpc.projects.delete.mutationOptions());
   const deleteWorkspace = useMutation(trpc.workspaces.delete.mutationOptions());
@@ -36,13 +36,13 @@ export default function WorkspacePage() {
   const items = projects.data ?? [];
 
   function refreshProjects() {
-    queryClient.invalidateQueries({ queryKey: trpc.projects.list.queryKey({ workspaceId }) });
+    void queryClient.invalidateQueries({ queryKey: trpc.projects.list.queryKey({ workspaceId }) });
   }
 
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     createProject.mutate(
-      { workspaceId, name, description: description || null },
+      { workspaceId, name: name.trim(), description: description.trim() || null },
       {
         onSuccess: () => {
           toast.success("Project created");
@@ -75,7 +75,7 @@ export default function WorkspacePage() {
       {
         onSuccess: () => {
           toast.success("Workspace deleted");
-          queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
+          void queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
           router.push("/dashboard");
         },
         onError: (error) => toast.error(error.message),
@@ -84,181 +84,207 @@ export default function WorkspacePage() {
   }
 
   if (workspace.isLoading) {
+    return <ListSkeleton rows={4} label="Loading workspace" />;
+  }
+
+  if (workspace.isError) {
     return (
-      <div
-        className="h-64 animate-pulse bg-muted"
-        aria-busy="true"
-        aria-label="Loading workspace"
+      <QueryError
+        title="We couldn’t load this workspace"
+        error={workspace.error}
+        onRetry={() => void workspace.refetch()}
+        pending={workspace.isRefetching}
       />
     );
   }
 
   if (!workspace.data) {
     return (
-      <div className="border border-foreground/10 bg-card p-8">
-        <h1 className="font-display text-3xl tracking-tight">Workspace not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          It may have been deleted or you no longer have access.
-        </p>
-        <Link
-          href="/dashboard"
-          className="label-caps mt-6 inline-flex items-center gap-2 text-foreground"
-        >
-          <ArrowLeft className="size-3" aria-hidden />
-          All workspaces
-        </Link>
-      </div>
+      <EmptyState
+        icon={FolderGit2}
+        title="Workspace not found"
+        description="It may have been deleted, or you may no longer have access to it."
+        action={
+          <Button nativeButton={false} render={<Link href="/dashboard" />}>
+            <ArrowLeft data-icon="inline-start" />
+            All workspaces
+          </Button>
+        }
+      />
     );
   }
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10">
       <section>
         <Link
           href="/dashboard"
-          className="label-caps inline-flex items-center gap-2 text-muted-foreground transition-opacity hover:opacity-60"
+          className="label-caps inline-flex items-center gap-2 rounded-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="size-3" aria-hidden />
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
           All workspaces
         </Link>
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="label-caps">{workspace.data.role}</p>
-            <h1 className="mt-2 font-display text-5xl leading-[0.95] tracking-tight">
+        <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="label-caps text-brand-deep dark:text-brand">
+              {workspace.data.role} workspace
+            </p>
+            <h1 className="mt-3 break-words font-display text-5xl font-semibold leading-[0.98] tracking-[-0.055em] sm:text-6xl">
               {workspace.data.name}
             </h1>
+            <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
+              {workspace.data.description ??
+                "A shared home for your projects and evaluation assets."}
+            </p>
           </div>
           {canDelete ? (
-            confirmDelete ? (
-              <div className="flex items-center gap-2">
-                <Button variant="destructive" onClick={handleDeleteWorkspace}>
-                  {deleteWorkspace.isPending ? "Deleting..." : "Confirm delete"}
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-                  Cancel
-                </Button>
-              </div>
-            ) : (
-              <Button variant="outline" onClick={() => setConfirmDelete(true)}>
-                <Trash2 data-icon="inline-start" />
-                Delete workspace
-              </Button>
-            )
+            <ConfirmDelete
+              name={workspace.data.name}
+              label="Delete workspace"
+              onConfirm={handleDeleteWorkspace}
+              pending={deleteWorkspace.isPending}
+            />
           ) : null}
         </div>
-        <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          {workspace.data.description ?? "No description"}
-        </p>
+        {deleteWorkspace.error ? (
+          <p role="alert" className="mt-4 text-sm text-destructive">
+            {deleteWorkspace.error.message}
+          </p>
+        ) : null}
       </section>
 
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl tracking-tight">Projects</h2>
-          <div className="flex items-center gap-4">
-            <p className="label-caps">{items.length} total</p>
-            {canWrite ? (
+      <section aria-labelledby="projects-title">
+        <SectionHeading
+          id="projects-title"
+          title="Projects"
+          description="Group related datasets, agents, evaluators, and experiments around one product or workflow."
+          count={projects.data ? items.length : undefined}
+          action={
+            canWrite ? (
               <Button
-                size="sm"
                 variant={showForm ? "outline" : "default"}
                 onClick={() => setShowForm((open) => !open)}
+                aria-expanded={showForm}
+                aria-controls="project-create-form"
               >
-                <Plus data-icon="inline-start" />
-                {showForm ? "Cancel" : "New project"}
+                {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                {showForm ? "Close form" : "New project"}
               </Button>
-            ) : null}
-          </div>
-        </div>
+            ) : null
+          }
+        />
 
         {showForm && canWrite ? (
           <form
+            id="project-create-form"
             onSubmit={handleCreate}
-            className="mt-6 grid gap-4 border border-foreground/10 bg-card p-6 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
+            className="form-panel mt-6 grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_1.4fr_auto] lg:items-end"
           >
             <div className="space-y-2">
-              <Label htmlFor="project-name">Name</Label>
+              <Label htmlFor="project-name">Project name</Label>
               <Input
                 id="project-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Support bot v2"
+                placeholder="Support agent"
                 minLength={2}
                 maxLength={80}
+                autoFocus
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="project-description">Description</Label>
+              <Label htmlFor="project-description">
+                Description <span className="font-normal text-muted-foreground">(optional)</span>
+              </Label>
               <Input
                 id="project-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Optional"
+                placeholder="What does this project evaluate?"
                 maxLength={500}
               />
             </div>
-            <Button type="submit" disabled={createProject.isPending}>
-              {createProject.isPending ? "Creating..." : "Create"}
+            <Button type="submit" disabled={createProject.isPending || name.trim().length < 2}>
+              {createProject.isPending ? "Creating…" : "Create project"}
             </Button>
+            {createProject.error ? (
+              <p role="alert" className="text-sm text-destructive lg:col-span-3">
+                {createProject.error.message}
+              </p>
+            ) : null}
           </form>
         ) : null}
 
         {projects.isLoading ? (
-          <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading projects">
-            {[0, 1].map((row) => (
-              <div key={row} className="h-16 animate-pulse bg-muted" />
-            ))}
-          </div>
+          <ListSkeleton label="Loading projects" />
+        ) : projects.isError ? (
+          <QueryError
+            error={projects.error}
+            onRetry={() => void projects.refetch()}
+            pending={projects.isRefetching}
+          />
         ) : items.length === 0 ? (
-          <div className="mt-6 border border-foreground/10 bg-card px-6 py-14 text-center">
-            <h3 className="font-display text-2xl tracking-tight">No projects yet</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-              Projects hold datasets, agents, evaluators, and experiments.
-            </p>
-            {canWrite ? (
-              <Button className="mt-6" onClick={() => setShowForm(true)}>
-                <Plus data-icon="inline-start" />
-                New project
-              </Button>
-            ) : null}
-          </div>
+          <EmptyState
+            icon={FolderGit2}
+            title="Give your evals a project"
+            description="A project keeps the test cases, agent versions, scoring rules, and runs for one workflow together."
+            action={
+              canWrite ? (
+                <Button onClick={() => setShowForm(true)}>
+                  <Plus data-icon="inline-start" />
+                  New project
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
-          <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
+          <ul className="mt-6 space-y-2">
             {items.map((project) => (
-              <li key={project.id}>
-                <div className="group flex items-center justify-between gap-6 px-2 py-5 transition-colors hover:bg-accent/60">
-                  <Link href={`/p/${project.id}`} className="min-w-0 flex-1">
-                    <p className="truncate font-display text-xl tracking-tight">{project.name}</p>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {project.description ?? "No description"}
+              <li
+                key={project.id}
+                className="group flex items-center gap-3 rounded-lg border border-foreground/8 bg-card p-4 transition-colors hover:border-brand/30 sm:gap-4 sm:px-5"
+              >
+                <Link
+                  href={`/p/${project.id}`}
+                  className="flex min-w-0 flex-1 items-center gap-4 rounded-sm"
+                >
+                  <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 text-muted-foreground transition-colors group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
+                    <FolderGit2 className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                      {project.name}
                     </p>
-                  </Link>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <span className="hidden font-mono text-xs text-muted-foreground sm:block">
-                      {new Date(project.createdAt).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </span>
-                    <Link href={`/p/${project.id}`} aria-label={`Open ${project.name}`}>
-                      <ArrowUpRight
-                        className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                        aria-hidden
-                      />
-                    </Link>
-                    {canWrite ? (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Delete ${project.name}`}
-                        onClick={() => handleDeleteProject(project.id)}
-                        disabled={deleteProject.isPending}
-                      >
-                        <Trash2 />
-                      </Button>
-                    ) : null}
+                    <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+                      {project.description ?? "Datasets, agents, evaluators, and experiments."}
+                    </p>
+                    <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground md:hidden">
+                      Created {new Date(project.createdAt).toLocaleDateString()}
+                    </p>
                   </div>
-                </div>
+                </Link>
+                <span className="hidden shrink-0 font-mono text-xs text-muted-foreground md:block">
+                  {new Date(project.createdAt).toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </span>
+                <Link
+                  href={`/p/${project.id}`}
+                  aria-label={`Open ${project.name}`}
+                  className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                >
+                  <ArrowUpRight className="size-4" aria-hidden="true" />
+                </Link>
+                {canWrite ? (
+                  <ConfirmDelete
+                    name={project.name}
+                    onConfirm={() => handleDeleteProject(project.id)}
+                    pending={deleteProject.isPending}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>

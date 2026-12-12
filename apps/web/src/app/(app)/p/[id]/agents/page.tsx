@@ -4,12 +4,15 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { JsonEditor, parseJson } from "@/components/json-editor";
 import { useProject } from "@/components/project-context";
+import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
+import { deleteErrorMessage } from "@/lib/error-messages";
 import { useTRPC } from "@/utils/trpc";
 
 const EXAMPLE_CONFIG = JSON.stringify(
@@ -43,7 +46,12 @@ function AgentRow({
   function handleCreateVersion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = parseJson(config);
-    if (!parsed.ok || typeof parsed.value !== "object" || parsed.value === null) {
+    if (
+      !parsed.ok ||
+      typeof parsed.value !== "object" ||
+      parsed.value === null ||
+      Array.isArray(parsed.value)
+    ) {
       toast.error("Config must be a JSON object");
       return;
     }
@@ -64,8 +72,8 @@ function AgentRow({
   }
 
   return (
-    <li className="px-2 py-5">
-      <div className="flex items-center justify-between gap-6">
+    <li className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <p className="break-words font-display text-xl tracking-tight">{agent.name}</p>
           <p className="mt-1 truncate text-sm text-muted-foreground">
@@ -94,21 +102,17 @@ function AgentRow({
             Versions
           </Button>
           {canWrite ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Delete ${agent.name}`}
-              onClick={() => onDelete(agent.id)}
-              disabled={deletePending}
-            >
-              <Trash2 />
-            </Button>
+            <ConfirmDelete
+              name={agent.name}
+              onConfirm={() => onDelete(agent.id)}
+              pending={deletePending}
+            />
           ) : null}
         </div>
       </div>
 
       {expanded ? (
-        <div className="mt-4 space-y-4 border border-foreground/10 bg-muted/30 p-4">
+        <div className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4">
           <div className="flex items-center justify-between">
             <p className="label-caps">Versions</p>
             {canWrite ? (
@@ -129,8 +133,17 @@ function AgentRow({
               aria-busy="true"
               aria-label="Loading versions"
             />
+          ) : versions.isError ? (
+            <QueryError
+              title="We couldn’t load versions"
+              error={versions.error}
+              onRetry={() => void versions.refetch()}
+              pending={versions.isRefetching}
+            />
           ) : (versions.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No versions yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No versions yet. Create the first version to use this agent in an experiment.
+            </p>
           ) : (
             <ul className="divide-y divide-foreground/10 border-y border-foreground/10">
               {(versions.data ?? []).map((version) => (
@@ -195,7 +208,7 @@ export default function AgentsPage() {
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     createAgent.mutate(
-      { projectId: project.id, name, description: description || null },
+      { projectId: project.id, name: name.trim(), description: description.trim() || null },
       {
         onSuccess: () => {
           toast.success("Agent created");
@@ -217,39 +230,38 @@ export default function AgentsPage() {
           toast.success("Agent deleted");
           refresh();
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) => toast.error(deleteErrorMessage(error, "agent")),
       },
     );
   }
 
   return (
-    <section>
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-display text-2xl tracking-tight">Agents</h2>
-        <div className="flex items-center gap-4">
-          <p className="label-caps">{items.length} total</p>
-          {canWrite ? (
+    <section aria-labelledby="agents-title">
+      <SectionHeading
+        id="agents-title"
+        title="Agents"
+        description="Version HTTP agent endpoints by config. Create a new version whenever the endpoint or execution settings change."
+        count={agents.data ? items.length : undefined}
+        action={
+          canWrite ? (
             <Button
-              size="sm"
               variant={showForm ? "outline" : "default"}
               onClick={() => setShowForm((open) => !open)}
+              aria-expanded={showForm}
+              aria-controls="agent-create-form"
             >
-              <Plus data-icon="inline-start" />
-              {showForm ? "Cancel" : "New agent"}
+              {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+              {showForm ? "Close form" : "New agent"}
             </Button>
-          ) : null}
-        </div>
-      </div>
-
-      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        Agents are HTTP endpoints versioned by config. Create a new version to change the endpoint
-        or settings.
-      </p>
+          ) : null
+        }
+      />
 
       {showForm && canWrite ? (
         <form
+          id="agent-create-form"
           onSubmit={handleCreate}
-          className="mt-6 grid gap-4 border border-foreground/10 bg-card p-6 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
+          className="form-panel mt-6 grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_1.4fr_auto] lg:items-end"
         >
           <div className="space-y-2">
             <Label htmlFor="agent-name">Name</Label>
@@ -280,20 +292,29 @@ export default function AgentsPage() {
       ) : null}
 
       {agents.isLoading ? (
-        <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading agents">
-          {[0, 1].map((row) => (
-            <div key={row} className="h-16 animate-pulse bg-muted" />
-          ))}
-        </div>
+        <ListSkeleton label="Loading agents" />
+      ) : agents.isError ? (
+        <QueryError
+          error={agents.error}
+          onRetry={() => void agents.refetch()}
+          pending={agents.isRefetching}
+        />
       ) : items.length === 0 ? (
-        <div className="mt-6 border border-foreground/10 bg-card px-6 py-14 text-center">
-          <h3 className="font-display text-2xl tracking-tight">No agents yet</h3>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-            Add an agent endpoint and version it before creating experiments.
-          </p>
-        </div>
+        <EmptyState
+          icon={Bot}
+          title="Connect your first agent"
+          description="Create an agent, then version its HTTP endpoint and execution config before running an experiment."
+          action={
+            canWrite ? (
+              <Button onClick={() => setShowForm(true)}>
+                <Plus data-icon="inline-start" />
+                New agent
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
+        <ul className="mt-6 space-y-3">
           {items.map((agent) => (
             <AgentRow
               key={agent.id}

@@ -1,21 +1,31 @@
 "use client";
 
+import { Button } from "@hornet/ui/components/button";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Bot,
+  Database,
+  FlaskConical,
+  FolderGit2,
+  GitCompareArrows,
+  ListChecks,
+} from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 
 import { ProjectProvider } from "@/components/project-context";
+import { EmptyState, ListSkeleton, QueryError } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
 function tabs(projectId: string) {
   return [
-    { href: `/p/${projectId}`, label: "Datasets", exact: true },
-    { href: `/p/${projectId}/agents`, label: "Agents", exact: false },
-    { href: `/p/${projectId}/evaluators`, label: "Evaluators", exact: false },
-    { href: `/p/${projectId}/experiments`, label: "Experiments", exact: false },
-    { href: `/p/${projectId}/compare`, label: "Compare", exact: false },
+    { href: `/p/${projectId}`, label: "Datasets", exact: true, icon: Database },
+    { href: `/p/${projectId}/agents`, label: "Agents", exact: false, icon: Bot },
+    { href: `/p/${projectId}/evaluators`, label: "Evaluators", exact: false, icon: ListChecks },
+    { href: `/p/${projectId}/experiments`, label: "Experiments", exact: false, icon: FlaskConical },
+    { href: `/p/${projectId}/compare`, label: "Compare", exact: false, icon: GitCompareArrows },
   ];
 }
 
@@ -34,26 +44,33 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
   );
 
   if (project.isLoading) {
+    return <ListSkeleton rows={4} label="Loading project" />;
+  }
+
+  if (project.isError) {
     return (
-      <div className="h-64 animate-pulse bg-muted" aria-busy="true" aria-label="Loading project" />
+      <QueryError
+        title="We couldn’t load this project"
+        error={project.error}
+        onRetry={() => void project.refetch()}
+        pending={project.isRefetching}
+      />
     );
   }
 
   if (!project.data) {
     return (
-      <div className="border border-foreground/10 bg-card p-8">
-        <h1 className="font-display text-3xl tracking-tight">Project not found</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          It may have been deleted or you no longer have access.
-        </p>
-        <Link
-          href="/dashboard"
-          className="label-caps mt-6 inline-flex items-center gap-2 text-foreground"
-        >
-          <ArrowLeft className="size-3" aria-hidden />
-          All workspaces
-        </Link>
-      </div>
+      <EmptyState
+        icon={FolderGit2}
+        title="Project not found"
+        description="It may have been deleted, or you may no longer have access to it."
+        action={
+          <Button nativeButton={false} render={<Link href="/dashboard" />}>
+            <ArrowLeft data-icon="inline-start" />
+            All workspaces
+          </Button>
+        }
+      />
     );
   }
 
@@ -61,26 +78,37 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
 
   return (
     <ProjectProvider value={{ project: project.data, canWrite }}>
-      <div className="space-y-10">
+      <div className="space-y-8">
         <section>
           <Link
             href={`/w/${project.data.workspaceId}`}
-            className="label-caps inline-flex items-center gap-2 text-muted-foreground transition-opacity hover:opacity-60"
+            className="label-caps inline-flex max-w-full items-center gap-2 rounded-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="size-3" aria-hidden />
-            {workspace.data?.name ?? "Workspace"}
+            <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{workspace.data?.name ?? "Workspace"}</span>
           </Link>
-          <p className="label-caps mt-6">Project</p>
-          <h1 className="mt-2 font-display text-5xl leading-[0.95] tracking-tight">
-            {project.data.name}
-          </h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {project.data.description ?? "No description"}
-          </p>
+          <div className="mt-6 flex items-start gap-4">
+            <span className="mt-1 hidden size-11 shrink-0 place-items-center rounded-lg border border-brand/20 bg-brand/8 text-brand-deep sm:grid dark:text-brand">
+              <FolderGit2 className="size-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="label-caps text-brand-deep dark:text-brand">Project workspace</p>
+              <h1 className="mt-2 break-words font-display text-4xl font-semibold leading-[1] tracking-[-0.05em] sm:text-5xl">
+                {project.data.name}
+              </h1>
+              <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
+                {project.data.description ??
+                  "Datasets, agent versions, evaluators, and experiments for this workflow."}
+              </p>
+            </div>
+          </div>
         </section>
 
-        <nav aria-label="Project sections" className="border-y border-foreground/10">
-          <ul className="flex flex-wrap gap-x-6">
+        <nav
+          aria-label="Project sections"
+          className="-mx-4 overflow-x-auto border-y border-foreground/10 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+        >
+          <ul className="flex min-w-max gap-1 sm:gap-2">
             {tabs(projectId).map((tab) => {
               const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
               return (
@@ -88,13 +116,21 @@ export default function ProjectLayout({ children }: { children: React.ReactNode 
                   <Link
                     href={tab.href as Route}
                     aria-current={active ? "page" : undefined}
-                    className={`label-caps inline-flex border-b-2 px-1 py-3 text-xs transition-colors ${
+                    className={`relative inline-flex min-h-12 items-center gap-2 px-3 py-3 text-xs font-medium transition-colors ${
                       active
-                        ? "border-signal text-foreground"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
+                        ? "text-foreground"
+                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                     }`}
                   >
+                    <tab.icon
+                      className={`size-3.5 ${active ? "text-brand-deep dark:text-brand" : ""}`}
+                      aria-hidden="true"
+                    />
                     {tab.label}
+                    <span
+                      className={`absolute inset-x-3 bottom-0 h-0.5 rounded-t-full ${active ? "bg-brand" : "bg-transparent"}`}
+                      aria-hidden="true"
+                    />
                   </Link>
                 </li>
               );

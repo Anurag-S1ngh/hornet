@@ -4,12 +4,13 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { ArrowUpRight, FolderKanban, KeyRound, Plus, UsersRound, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { DotChart } from "@/components/dot-matrix";
+import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -22,10 +23,7 @@ function weeklyBuckets(dates: string[]) {
 
   for (const iso of dates) {
     const time = new Date(iso).getTime();
-    if (Number.isNaN(time) || time < start) {
-      continue;
-    }
-
+    if (Number.isNaN(time) || time < start || time > now) continue;
     const index = Math.min(BUCKETS - 1, Math.floor((time - start) / WEEK_MS));
     buckets[index] += 1;
   }
@@ -38,20 +36,36 @@ function StatBlock({
   value,
   values,
   tone,
+  icon: Icon,
+  loading,
 }: {
   label: string;
   value: number;
   values: number[];
   tone: "blue" | "amber" | "violet";
+  icon: typeof FolderKanban;
+  loading: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div>
-        <p className="label-caps">{label}</p>
-        <p className="mt-3 text-4xl font-medium tracking-tight tabular-nums">{value}</p>
+    <div className="surface-panel relative overflow-hidden p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="label-caps">{label}</p>
+          {loading ? (
+            <div className="mt-4 h-9 w-16 animate-pulse rounded bg-muted" aria-hidden="true" />
+          ) : (
+            <p className="mt-3 text-4xl font-medium tracking-[-0.045em] tabular-nums">{value}</p>
+          )}
+        </div>
+        <span className="grid size-9 place-items-center rounded-md border border-foreground/8 bg-muted/50 text-muted-foreground">
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
       </div>
-      <div className="h-12" aria-hidden>
-        <DotChart values={values} tone={tone} />
+      <div className="mt-5 flex items-end justify-between gap-4">
+        <p className="text-xs text-muted-foreground">Last 12 weeks</p>
+        <div className="h-10 w-28" aria-hidden="true">
+          <DotChart values={values} tone={tone} />
+        </div>
       </div>
     </div>
   );
@@ -60,7 +74,6 @@ function StatBlock({
 export default function DashboardPage() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -76,14 +89,14 @@ export default function DashboardPage() {
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     createWorkspace.mutate(
-      { name, description: description || null },
+      { name: name.trim(), description: description.trim() || null },
       {
         onSuccess: () => {
           toast.success("Workspace created");
           setName("");
           setDescription("");
           setShowForm(false);
-          queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
+          void queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
         },
         onError: (error) => toast.error(error.message),
       },
@@ -91,53 +104,65 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-12">
-      <section>
-        <p className="label-caps">Overview</p>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-6">
-          <h1 className="font-display text-5xl leading-[0.95] tracking-tight sm:text-6xl">
+    <div className="space-y-10">
+      <section className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="label-caps text-brand-deep dark:text-brand">Your evaluation HQ</p>
+          <h1 className="mt-3 font-display text-5xl font-semibold leading-[0.95] tracking-[-0.055em] sm:text-6xl">
             Workspaces
           </h1>
-          <Button
-            variant={showForm ? "outline" : "default"}
-            size="lg"
-            onClick={() => setShowForm((open) => !open)}
-          >
-            <Plus data-icon="inline-start" />
-            {showForm ? "Cancel" : "New workspace"}
-          </Button>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+            Bring projects, datasets, agents, and experiments together. Everyone in a workspace
+            shares the same source of truth.
+          </p>
         </div>
-        <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">
-          A workspace groups projects, datasets, agents, and experiments. Every member of a
-          workspace shares its projects.
-        </p>
+        <Button
+          variant={showForm ? "outline" : "default"}
+          size="lg"
+          onClick={() => setShowForm((open) => !open)}
+          aria-expanded={showForm}
+          aria-controls="workspace-create-form"
+        >
+          {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+          {showForm ? "Close form" : "New workspace"}
+        </Button>
       </section>
 
-      <section aria-label="Workspace statistics" className="grid border-y border-foreground/10">
-        <div className="grid divide-y divide-foreground/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <StatBlock label="Workspaces" value={items.length} values={created} tone="blue" />
-          <StatBlock
-            label="Owned by you"
-            value={owned.length}
-            values={weeklyBuckets(owned.map((workspace) => workspace.createdAt))}
-            tone="amber"
-          />
-          <StatBlock
-            label="Shared with you"
-            value={shared.length}
-            values={weeklyBuckets(shared.map((workspace) => workspace.createdAt))}
-            tone="violet"
-          />
-        </div>
+      <section aria-label="Workspace statistics" className="grid gap-3 sm:grid-cols-3">
+        <StatBlock
+          label="All workspaces"
+          value={items.length}
+          values={created}
+          tone="blue"
+          icon={FolderKanban}
+          loading={workspaces.isLoading}
+        />
+        <StatBlock
+          label="Owned by you"
+          value={owned.length}
+          values={weeklyBuckets(owned.map((workspace) => workspace.createdAt))}
+          tone="amber"
+          icon={KeyRound}
+          loading={workspaces.isLoading}
+        />
+        <StatBlock
+          label="Shared with you"
+          value={shared.length}
+          values={weeklyBuckets(shared.map((workspace) => workspace.createdAt))}
+          tone="violet"
+          icon={UsersRound}
+          loading={workspaces.isLoading}
+        />
       </section>
 
       {showForm ? (
         <form
+          id="workspace-create-form"
           onSubmit={handleCreate}
-          className="grid gap-4 border border-foreground/10 bg-card p-6 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end"
+          className="form-panel grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_1.4fr_auto] lg:items-end"
         >
           <div className="space-y-2">
-            <Label htmlFor="workspace-name">Name</Label>
+            <Label htmlFor="workspace-name">Workspace name</Label>
             <Input
               id="workspace-name"
               value={name}
@@ -145,69 +170,85 @@ export default function DashboardPage() {
               placeholder="Acme evaluation"
               minLength={2}
               maxLength={80}
+              autoFocus
               required
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="workspace-description">Description</Label>
+            <Label htmlFor="workspace-description">
+              Description <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
             <Input
               id="workspace-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Optional"
+              placeholder="What are you evaluating?"
               maxLength={500}
             />
           </div>
-          <Button type="submit" size="lg" disabled={createWorkspace.isPending}>
-            {createWorkspace.isPending ? "Creating..." : "Create"}
+          <Button type="submit" disabled={createWorkspace.isPending || name.trim().length < 2}>
+            {createWorkspace.isPending ? "Creating…" : "Create workspace"}
           </Button>
+          {createWorkspace.error ? (
+            <p role="alert" className="text-sm text-destructive lg:col-span-3">
+              {createWorkspace.error.message}
+            </p>
+          ) : null}
         </form>
       ) : null}
 
-      <section>
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-2xl tracking-tight">All workspaces</h2>
-          <p className="label-caps">{items.length} total</p>
-        </div>
-
+      <section aria-labelledby="all-workspaces-title">
+        <SectionHeading
+          id="all-workspaces-title"
+          title="All workspaces"
+          count={workspaces.data ? items.length : undefined}
+        />
         {workspaces.isLoading ? (
-          <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading workspaces">
-            {[0, 1, 2].map((row) => (
-              <div key={row} className="h-16 animate-pulse bg-muted" />
-            ))}
-          </div>
+          <ListSkeleton label="Loading workspaces" />
+        ) : workspaces.isError ? (
+          <QueryError
+            error={workspaces.error}
+            onRetry={() => void workspaces.refetch()}
+            pending={workspaces.isRefetching}
+          />
         ) : items.length === 0 ? (
-          <div className="mt-6 border border-foreground/10 bg-card px-6 py-14 text-center">
-            <h3 className="font-display text-2xl tracking-tight">No workspaces yet</h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-              Create your first workspace to group projects and start evaluating agents.
-            </p>
-            <Button className="mt-6" size="lg" onClick={() => setShowForm(true)}>
-              <Plus data-icon="inline-start" />
-              New workspace
-            </Button>
-          </div>
+          <EmptyState
+            icon={FolderKanban}
+            title="Create your home base"
+            description="Start with a workspace, then add a project to organize your first evaluation."
+            action={
+              <Button size="lg" onClick={() => setShowForm(true)}>
+                <Plus data-icon="inline-start" />
+                New workspace
+              </Button>
+            }
+          />
         ) : (
-          <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
+          <ul className="mt-6 space-y-2">
             {items.map((workspace) => (
               <li key={workspace.id}>
                 <Link
                   href={`/w/${workspace.id}`}
-                  className="group flex items-center justify-between gap-6 px-2 py-5 transition-colors hover:bg-accent/60"
+                  className="group flex items-center gap-4 rounded-lg border border-foreground/8 bg-card p-4 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-brand/35 hover:bg-accent/35 sm:px-5"
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-3">
-                      <span className="truncate font-display text-xl tracking-tight">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 font-mono text-sm text-muted-foreground transition-colors group-hover:border-brand/20 group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
+                    {workspace.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
                         {workspace.name}
                       </span>
-                      <span className="label-caps shrink-0 text-[0.625rem]">{workspace.role}</span>
+                      <span className="rounded-full border border-foreground/8 px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground uppercase">
+                        {workspace.role}
+                      </span>
                     </div>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {workspace.description ?? "No description"}
+                    <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+                      {workspace.description ?? "Projects and evaluation assets for your team."}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-6">
-                    <span className="hidden font-mono text-xs text-muted-foreground sm:block">
+                  <div className="flex shrink-0 items-center gap-4">
+                    <span className="hidden font-mono text-xs text-muted-foreground md:block">
                       {new Date(workspace.createdAt).toLocaleDateString(undefined, {
                         year: "numeric",
                         month: "short",
@@ -215,8 +256,8 @@ export default function DashboardPage() {
                       })}
                     </span>
                     <ArrowUpRight
-                      className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                      aria-hidden
+                      className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-deep dark:group-hover:text-brand"
+                      aria-hidden="true"
                     />
                   </div>
                 </Link>

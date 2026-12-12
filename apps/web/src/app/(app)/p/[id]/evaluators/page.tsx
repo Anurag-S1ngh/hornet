@@ -4,18 +4,21 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, ListChecks, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { JsonEditor, parseJson } from "@/components/json-editor";
 import { useProject } from "@/components/project-context";
+import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
+import { deleteErrorMessage } from "@/lib/error-messages";
 import { useTRPC } from "@/utils/trpc";
 
 const CONFIG_TEMPLATES: Record<string, unknown> = {
   exact_match: {},
   contains: { value: "" },
-  keywords: { values: [] },
+  keywords: { values: ["required phrase"] },
   json_schema: { schema: { type: "object", properties: {} } },
   llm_judge: { prompt: "Rate the output from 0 to 1 and explain briefly." },
   custom_http: { endpoint: "https://evals.example.com/score" },
@@ -54,13 +57,29 @@ function EvaluatorRow({
   function handleCreateVersion(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = parseJson(config);
-    if (!parsed.ok || typeof parsed.value !== "object" || parsed.value === null) {
+    if (
+      !parsed.ok ||
+      typeof parsed.value !== "object" ||
+      parsed.value === null ||
+      Array.isArray(parsed.value)
+    ) {
       toast.error("Config must be a JSON object");
       return;
     }
     if (!kind) {
       toast.error("Choose an evaluator kind");
       return;
+    }
+    if (kind === "keywords") {
+      const values = (parsed.value as { values?: unknown }).values;
+      if (
+        !Array.isArray(values) ||
+        values.length === 0 ||
+        values.some((value) => typeof value !== "string" || !value.trim())
+      ) {
+        toast.error("Keywords requires at least one non-empty string in values");
+        return;
+      }
     }
 
     createVersion.mutate(
@@ -79,8 +98,8 @@ function EvaluatorRow({
   }
 
   return (
-    <li className="px-2 py-5">
-      <div className="flex items-center justify-between gap-6">
+    <li className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <p className="break-words font-display text-xl tracking-tight">{evaluator.name}</p>
           <p className="mt-1 truncate text-sm text-muted-foreground">
@@ -109,21 +128,17 @@ function EvaluatorRow({
             Versions
           </Button>
           {canWrite ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Delete ${evaluator.name}`}
-              onClick={() => onDelete(evaluator.id)}
-              disabled={deletePending}
-            >
-              <Trash2 />
-            </Button>
+            <ConfirmDelete
+              name={evaluator.name}
+              onConfirm={() => onDelete(evaluator.id)}
+              pending={deletePending}
+            />
           ) : null}
         </div>
       </div>
 
       {expanded ? (
-        <div className="mt-4 space-y-4 border border-foreground/10 bg-muted/30 p-4">
+        <div className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4">
           <div className="flex items-center justify-between">
             <p className="label-caps">Versions</p>
             {canWrite ? (
@@ -144,8 +159,17 @@ function EvaluatorRow({
               aria-busy="true"
               aria-label="Loading versions"
             />
+          ) : versions.isError ? (
+            <QueryError
+              title="We couldn’t load versions"
+              error={versions.error}
+              onRetry={() => void versions.refetch()}
+              pending={versions.isRefetching}
+            />
           ) : (versions.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No versions yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No versions yet. Add a scoring strategy to use this evaluator in an experiment.
+            </p>
           ) : (
             <ul className="divide-y divide-foreground/10 border-y border-foreground/10">
               {(versions.data ?? []).map((version) => (
@@ -234,7 +258,7 @@ export default function EvaluatorsPage() {
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     createEvaluator.mutate(
-      { projectId: project.id, name },
+      { projectId: project.id, name: name.trim() },
       {
         onSuccess: () => {
           toast.success("Evaluator created");
@@ -255,39 +279,38 @@ export default function EvaluatorsPage() {
           toast.success("Evaluator deleted");
           refresh();
         },
-        onError: (error) => toast.error(error.message),
+        onError: (error) => toast.error(deleteErrorMessage(error, "evaluator")),
       },
     );
   }
 
   return (
-    <section>
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-display text-2xl tracking-tight">Evaluators</h2>
-        <div className="flex items-center gap-4">
-          <p className="label-caps">{items.length} total</p>
-          {canWrite ? (
+    <section aria-labelledby="evaluators-title">
+      <SectionHeading
+        id="evaluators-title"
+        title="Evaluators"
+        description="Score agent output with versioned rules. Each version pins a kind and config so historical runs stay reproducible."
+        count={evaluators.data ? items.length : undefined}
+        action={
+          canWrite ? (
             <Button
-              size="sm"
               variant={showForm ? "outline" : "default"}
               onClick={() => setShowForm((open) => !open)}
+              aria-expanded={showForm}
+              aria-controls="evaluator-create-form"
             >
-              <Plus data-icon="inline-start" />
-              {showForm ? "Cancel" : "New evaluator"}
+              {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+              {showForm ? "Close form" : "New evaluator"}
             </Button>
-          ) : null}
-        </div>
-      </div>
-
-      <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-        Evaluators score agent output. Each version pins a kind and its config, so experiments stay
-        reproducible.
-      </p>
+          ) : null
+        }
+      />
 
       {showForm && canWrite ? (
         <form
+          id="evaluator-create-form"
           onSubmit={handleCreate}
-          className="mt-6 grid gap-4 border border-foreground/10 bg-card p-6 sm:grid-cols-[1fr_auto] sm:items-end"
+          className="form-panel mt-6 grid gap-5 p-5 sm:grid-cols-[1fr_auto] sm:items-end sm:p-6"
         >
           <div className="space-y-2">
             <Label htmlFor="evaluator-name">Name</Label>
@@ -308,20 +331,29 @@ export default function EvaluatorsPage() {
       ) : null}
 
       {evaluators.isLoading ? (
-        <div className="mt-6 space-y-3" aria-busy="true" aria-label="Loading evaluators">
-          {[0, 1].map((row) => (
-            <div key={row} className="h-16 animate-pulse bg-muted" />
-          ))}
-        </div>
+        <ListSkeleton label="Loading evaluators" />
+      ) : evaluators.isError ? (
+        <QueryError
+          error={evaluators.error}
+          onRetry={() => void evaluators.refetch()}
+          pending={evaluators.isRefetching}
+        />
       ) : items.length === 0 ? (
-        <div className="mt-6 border border-foreground/10 bg-card px-6 py-14 text-center">
-          <h3 className="font-display text-2xl tracking-tight">No evaluators yet</h3>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-            Create an evaluator, then add a version with a scoring strategy.
-          </p>
-        </div>
+        <EmptyState
+          icon={ListChecks}
+          title="Define what good looks like"
+          description="Create an evaluator, then add a scoring version using exact match, keywords, JSON schema, an LLM judge, or custom HTTP."
+          action={
+            canWrite ? (
+              <Button onClick={() => setShowForm(true)}>
+                <Plus data-icon="inline-start" />
+                New evaluator
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
-        <ul className="mt-6 divide-y divide-foreground/10 border-y border-foreground/10">
+        <ul className="mt-6 space-y-3">
           {items.map((evaluator) => (
             <EvaluatorRow
               key={evaluator.id}

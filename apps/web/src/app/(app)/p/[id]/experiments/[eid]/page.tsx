@@ -2,7 +2,7 @@
 
 import { Button } from "@hornet/ui/components/button";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RotateCcw, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, FlaskConical, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -11,9 +11,10 @@ import { toast } from "sonner";
 
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
+import { EmptyState, ListSkeleton, QueryError } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
-const PARTIAL = "bg-muted/40 px-3 py-4";
+const PARTIAL = "surface-panel p-4 sm:p-5";
 
 export default function ExperimentDetailPage() {
   const params = useParams<{ id: string; eid: string }>();
@@ -158,27 +159,36 @@ export default function ExperimentDetailPage() {
   }
 
   if (experiment.isLoading) {
+    return <ListSkeleton rows={4} label="Loading experiment" />;
+  }
+
+  if (experiment.isError) {
     return (
-      <div
-        className="h-64 animate-pulse bg-muted"
-        aria-busy="true"
-        aria-label="Loading experiment"
+      <QueryError
+        title="We couldn’t load this experiment"
+        error={experiment.error}
+        onRetry={() => void experiment.refetch()}
+        pending={experiment.isRefetching}
       />
     );
   }
 
   if (!experiment.data) {
     return (
-      <div className="border border-foreground/10 bg-card p-8">
-        <h1 className="font-display text-3xl tracking-tight">Experiment not found</h1>
-        <Link
-          href={`/p/${projectId}/experiments` as Route}
-          className="label-caps mt-6 inline-flex items-center gap-2 text-foreground"
-        >
-          <ArrowLeft className="size-3" aria-hidden />
-          All experiments
-        </Link>
-      </div>
+      <EmptyState
+        icon={FlaskConical}
+        title="Experiment not found"
+        description="It may have been deleted, or you may no longer have access to it."
+        action={
+          <Button
+            nativeButton={false}
+            render={<Link href={`/p/${projectId}/experiments` as Route} />}
+          >
+            <ArrowLeft data-icon="inline-start" />
+            All experiments
+          </Button>
+        }
+      />
     );
   }
 
@@ -198,8 +208,10 @@ export default function ExperimentDetailPage() {
         </Link>
         <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
           <div>
-            <div className="flex items-center gap-3">
-              <h2 className="font-display text-3xl tracking-tight">{data.name}</h2>
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
+              <h2 className="min-w-0 break-words font-display text-3xl font-semibold tracking-[-0.04em]">
+                {data.name}
+              </h2>
               <StatusBadge status={data.status} />
             </div>
             <p className="mt-2 font-mono text-xs text-muted-foreground">
@@ -232,7 +244,8 @@ export default function ExperimentDetailPage() {
                   {cancel.isPending ? "Cancelling..." : "Cancel"}
                 </Button>
               ) : null}
-              {["failed", "completed", "cancelled", "running"].includes(data.status) ? (
+              {["failed", "completed", "cancelled", "running"].includes(data.status) &&
+              (pageCounts?.failed ?? 0) > 0 ? (
                 <Button variant="outline" onClick={handleRetry} disabled={retryFailed.isPending}>
                   <RotateCcw data-icon="inline-start" />
                   Retry failed
@@ -291,7 +304,16 @@ export default function ExperimentDetailPage() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-4">
+      {progress.isError ? (
+        <QueryError
+          title="We couldn’t refresh task progress"
+          error={progress.error}
+          onRetry={() => void progress.refetch()}
+          pending={progress.isRefetching}
+        />
+      ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className={PARTIAL}>
           <p className="label-caps">Tasks</p>
           <p className="mt-2 text-3xl font-medium tabular-nums">{progress.data?.total ?? 0}</p>
@@ -325,7 +347,14 @@ export default function ExperimentDetailPage() {
             {metrics.data ? `${metrics.data.tasksEvaluated} scored` : "—"}
           </p>
         </div>
-        {metrics.data && metrics.data.evaluators.length > 0 ? (
+        {metrics.isError ? (
+          <QueryError
+            title="We couldn’t load evaluator metrics"
+            error={metrics.error}
+            onRetry={() => void metrics.refetch()}
+            pending={metrics.isRefetching}
+          />
+        ) : metrics.data && metrics.data.evaluators.length > 0 ? (
           <div className="mt-4 overflow-x-auto border-y border-foreground/10">
             <table className="w-full text-left text-sm">
               <thead>
@@ -340,7 +369,7 @@ export default function ExperimentDetailPage() {
                     Passed
                   </th>
                   <th scope="col" className="label-caps py-2 pr-4 font-normal">
-                    Failed
+                    Errors
                   </th>
                   <th scope="col" className="label-caps py-2 pr-4 font-normal">
                     Skipped
@@ -388,8 +417,17 @@ export default function ExperimentDetailPage() {
             aria-busy="true"
             aria-label="Loading results"
           />
+        ) : results.isError ? (
+          <QueryError
+            title="We couldn’t load task results"
+            error={results.error}
+            onRetry={() => void results.refetch()}
+            pending={results.isRefetching}
+          />
         ) : flatResults.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">No task results yet.</p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            No task results yet. Start the experiment to generate scored cases.
+          </p>
         ) : (
           <ul className="mt-4 divide-y divide-foreground/10 border-y border-foreground/10">
             {flatResults.map((task) => (
@@ -409,13 +447,18 @@ export default function ExperimentDetailPage() {
                 {task.results.length > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {task.results.map((result) => (
-                      <span
+                      <details
                         key={result.evaluatorVersionId}
-                        className="border border-foreground/10 px-2 py-1 font-mono text-xs"
-                        title={result.reason ?? undefined}
+                        className="group max-w-full rounded-md border border-foreground/10 bg-background px-2.5 py-1.5 font-mono text-xs open:min-w-64"
                       >
-                        {result.kind}: {result.score === null ? "—" : result.score.toFixed(2)}
-                      </span>
+                        <summary className="cursor-pointer list-none rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          {result.kind}: {result.score === null ? "—" : result.score.toFixed(2)}
+                          <span className="ml-2 text-muted-foreground">· {result.status}</span>
+                        </summary>
+                        <p className="mt-2 max-w-md whitespace-normal break-words border-t border-foreground/10 pt-2 font-sans leading-5 text-muted-foreground">
+                          {result.reason ?? "No evaluator notes for this result."}
+                        </p>
+                      </details>
                     ))}
                   </div>
                 ) : null}
