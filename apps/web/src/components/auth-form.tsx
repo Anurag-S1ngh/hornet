@@ -5,6 +5,7 @@ import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -14,13 +15,15 @@ import { useTRPC } from "@/utils/trpc";
 
 type AuthFormProps = {
   mode: "login" | "signup";
+  /** already-validated same-site path to return to after signing in */
+  next?: string | null;
 };
 
 type AuthResult = {
   user: { id: string; email: string; name: string };
 };
 
-export default function AuthForm({ mode }: AuthFormProps) {
+export default function AuthForm({ mode, next }: AuthFormProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -39,7 +42,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
     // redirect the user back to this form while the session query refetches.
     queryClient.setQueryData(trpc.auth.session.queryKey(), result.user);
     queryClient.setQueryData(trpc.auth.me.queryKey(), result.user);
-    router.push("/dashboard");
+    router.push((next ?? "/dashboard") as Route);
     router.refresh();
   }
 

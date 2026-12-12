@@ -37,17 +37,24 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
 
   const session = useQuery(trpc.auth.session.queryOptions());
   const members = useQuery(trpc.members.list.queryOptions({ workspaceId }));
-  const add = useMutation(trpc.members.add.mutationOptions());
+  const add = useMutation(trpc.members.invite.mutationOptions());
+  const revoke = useMutation(trpc.members.revokeInvitation.mutationOptions());
   const updateRole = useMutation(trpc.members.updateRole.mutationOptions());
   const remove = useMutation(trpc.members.remove.mutationOptions());
 
   const canManage = myRole === "owner" || myRole === "admin";
+  const invitations = useQuery(
+    trpc.members.invitations.queryOptions({ workspaceId }, { enabled: canManage }),
+  );
   const me = session.data?.id;
   const list = members.data ?? [];
   const ownerCount = list.filter((member) => member.role === "owner").length;
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: trpc.members.list.queryKey({ workspaceId }) });
+    void queryClient.invalidateQueries({
+      queryKey: trpc.members.invitations.queryKey({ workspaceId }),
+    });
     void queryClient.invalidateQueries({ queryKey: trpc.workspaces.get.queryKey() });
     void queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
   }
@@ -57,8 +64,12 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
     add.mutate(
       { workspaceId, email: email.trim(), role },
       {
-        onSuccess: (member) => {
-          toast.success(`${member.name} added as ${ROLE_LABEL[member.role].toLowerCase()}`);
+        onSuccess: (result) => {
+          toast.success(
+            result.status === "added"
+              ? `${result.member.name} added as ${ROLE_LABEL[result.member.role].toLowerCase()}`
+              : `Invitation sent to ${result.email}`,
+          );
           setEmail("");
           setRole("member");
           setShowForm(false);
@@ -122,7 +133,7 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
               aria-controls="member-add-form"
             >
               {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-              {showForm ? "Close form" : "Add member"}
+              {showForm ? "Close form" : "Invite"}
             </Button>
           ) : null
         }
@@ -163,10 +174,11 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
             </select>
           </div>
           <Button type="submit" disabled={add.isPending}>
-            {add.isPending ? "Adding…" : "Add"}
+            {add.isPending ? "Sending…" : "Invite"}
           </Button>
           <p id="member-email-hint" className="text-xs text-muted-foreground lg:col-span-3">
-            They need a Hornet account first. Invitations by email aren’t supported yet.
+            People who already use Hornet are added right away. Anyone else gets an email with a
+            link to join, valid for 7 days.
           </p>
         </form>
       ) : null}
@@ -287,6 +299,55 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
           })}
         </ul>
       )}
+
+      {canManage && (invitations.data ?? []).length > 0 ? (
+        <div className="mt-6">
+          <p className="label-caps">Pending invitations</p>
+          <ul className="mt-3 divide-y divide-foreground/8 rounded-lg border border-foreground/8 bg-card">
+            {(invitations.data ?? []).map((invite) => (
+              <li
+                key={invite.id}
+                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-sm">{invite.email}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {ROLE_LABEL[invite.role]}
+                    {invite.invitedBy ? ` · invited by ${invite.invitedBy}` : ""} ·{" "}
+                    {invite.expired ? (
+                      <span className="text-destructive">expired, invite again to resend</span>
+                    ) : (
+                      `expires ${new Date(invite.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                    )}
+                  </p>
+                </div>
+                {myRole === "owner" || invite.role !== "owner" ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={revoke.isPending}
+                    aria-label={`Revoke invitation for ${invite.email}`}
+                    onClick={() =>
+                      revoke.mutate(
+                        { id: invite.id },
+                        {
+                          onSuccess: () => {
+                            toast.success("Invitation revoked");
+                            refresh();
+                          },
+                          onError: (error) => toast.error(error.message),
+                        },
+                      )
+                    }
+                  >
+                    Revoke
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
