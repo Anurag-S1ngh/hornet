@@ -14,6 +14,7 @@ import { JsonEditor, parseJson } from "@/components/json-editor";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
+import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
 
 const EXAMPLE_CONFIG = JSON.stringify(
@@ -233,6 +234,7 @@ export default function AgentsPage() {
   const deleteAgent = useMutation(trpc.agents.delete.mutationOptions());
 
   const items = agents.data ?? [];
+  const filter = useListFilter(items, (agent) => agent.name);
 
   function refresh() {
     queryClient.invalidateQueries({
@@ -349,17 +351,28 @@ export default function AgentsPage() {
           }
         />
       ) : (
-        <ul className="mt-6 space-y-3">
-          {items.map((agent) => (
-            <AgentRow
-              key={agent.id}
-              agent={agent}
-              canWrite={canWrite}
-              onDelete={handleDelete}
-              deletePending={deleteAgent.isPending}
+        <>
+          {filter.enabled ? (
+            <ListFilter
+              label="Search agents"
+              query={filter.query}
+              onChange={filter.setQuery}
+              shown={filter.filtered.length}
+              total={items.length}
             />
-          ))}
-        </ul>
+          ) : null}
+          <ul className="mt-6 space-y-3">
+            {filter.filtered.map((agent) => (
+              <AgentRow
+                key={agent.id}
+                agent={agent}
+                canWrite={canWrite}
+                onDelete={handleDelete}
+                deletePending={deleteAgent.isPending}
+              />
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

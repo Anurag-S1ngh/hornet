@@ -3,11 +3,17 @@
 import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, FlaskConical, Plus, X } from "lucide-react";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { ArrowUpRight, FlaskConical, Plus, Search, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -23,6 +29,9 @@ type EvaluatorVersion = {
   version: number;
   kind: string;
 };
+
+const PAGE_SIZE = 20;
+const STATUSES = ["draft", "running", "cancelling", "completed", "failed", "cancelled"] as const;
 
 function boundedInteger(raw: string, fallback: number, min: number, max: number) {
   const value = Number(raw);
@@ -45,9 +54,31 @@ export default function ExperimentsPage() {
   const [concurrency, setConcurrency] = useState("10");
   const [timeoutMs, setTimeoutMs] = useState("30000");
   const [maxRetries, setMaxRetries] = useState("2");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<(typeof STATUSES)[number] | "">("");
 
-  const experiments = useQuery(
-    trpc.experiments.list.queryOptions({ projectId: project.id }, { refetchInterval: 5000 }),
+  // wait for a pause in typing before querying
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const filtering = Boolean(query || statusFilter);
+  const experiments = useInfiniteQuery(
+    trpc.experiments.search.infiniteQueryOptions(
+      {
+        projectId: project.id,
+        limit: PAGE_SIZE,
+        query: query || undefined,
+        status: statusFilter || undefined,
+      },
+      {
+        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+        placeholderData: keepPreviousData,
+        refetchInterval: 5000,
+      },
+    ),
   );
   const datasets = useQuery(trpc.datasets.list.queryOptions({ projectId: project.id }));
   const datasetVersions = useQuery(
@@ -64,7 +95,8 @@ export default function ExperimentsPage() {
   const createExperiment = useMutation(trpc.experiments.create.mutationOptions());
   const deleteExperiment = useMutation(trpc.experiments.delete.mutationOptions());
 
-  const items = experiments.data ?? [];
+  const items = experiments.data?.pages.flatMap((page) => page.items) ?? [];
+  const total = experiments.data?.pages[0]?.total;
   const groupedVersions = new Map<string, { name: string; versions: EvaluatorVersion[] }>();
   for (const version of evaluatorVersions.data ?? []) {
     const group = groupedVersions.get(version.evaluatorId) ?? {
@@ -76,9 +108,8 @@ export default function ExperimentsPage() {
   }
 
   function refresh() {
-    queryClient.invalidateQueries({
-      queryKey: trpc.experiments.list.queryKey({ projectId: project.id }),
-    });
+    void queryClient.invalidateQueries({ queryKey: trpc.experiments.search.pathKey() });
+    void queryClient.invalidateQueries({ queryKey: trpc.experiments.list.pathKey() });
   }
 
   function toggleEvaluator(version: EvaluatorVersion) {
@@ -152,7 +183,7 @@ export default function ExperimentsPage() {
         id="experiments-title"
         title="Experiments"
         description="Pin a dataset version, agent version, and scoring rules. Run them together, then inspect every result."
-        count={experiments.data ? items.length : undefined}
+        count={total}
         action={
           canWrite ? (
             <Button
@@ -409,6 +440,41 @@ export default function ExperimentsPage() {
         </form>
       ) : null}
 
+      {total !== undefined && (total > 0 || filtering) ? (
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Search experiments by name"
+              placeholder="Search by name"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <label className="sr-only" htmlFor="experiment-status-filter">
+            Filter by status
+          </label>
+          <select
+            id="experiment-status-filter"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+            className="h-11 rounded-md border border-input bg-card px-3 text-sm shadow-xs sm:h-10 sm:w-44"
+          >
+            <option value="">All statuses</option>
+            {STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {status[0]!.toUpperCase() + status.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
       {experiments.isLoading ? (
         <ListSkeleton label="Loading experiments" />
       ) : experiments.isError ? (
@@ -417,6 +483,21 @@ export default function ExperimentsPage() {
           onRetry={() => void experiments.refetch()}
           pending={experiments.isRefetching}
         />
+      ) : items.length === 0 && filtering ? (
+        <p className="mt-6 text-sm text-muted-foreground" role="status">
+          No experiments match these filters.{" "}
+          <button
+            type="button"
+            className="font-medium text-foreground underline underline-offset-4"
+            onClick={() => {
+              setSearch("");
+              setQuery("");
+              setStatusFilter("");
+            }}
+          >
+            Clear filters
+          </button>
+        </p>
       ) : items.length === 0 ? (
         <EmptyState
           icon={FlaskConical}
@@ -473,6 +554,23 @@ export default function ExperimentsPage() {
           ))}
         </ul>
       )}
+
+      {items.length > 0 ? (
+        <div className="mt-4 flex flex-col items-center gap-3">
+          <p className="font-mono text-xs text-muted-foreground" aria-live="polite">
+            Showing {items.length} of {total}
+          </p>
+          {experiments.hasNextPage ? (
+            <Button
+              variant="outline"
+              onClick={() => void experiments.fetchNextPage()}
+              disabled={experiments.isFetchingNextPage}
+            >
+              {experiments.isFetchingNextPage ? "Loading…" : "Load more"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }

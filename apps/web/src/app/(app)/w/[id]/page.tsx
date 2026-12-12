@@ -14,6 +14,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { EditDetailsForm } from "@/components/edit-details";
 import { MembersPanel } from "@/components/members-panel";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
+import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
 
 export default function WorkspacePage() {
@@ -53,6 +54,7 @@ export default function WorkspacePage() {
   const canWrite = workspace.data?.role === "owner" || workspace.data?.role === "admin";
   const canDelete = workspace.data?.role === "owner";
   const items = projects.data ?? [];
+  const filter = useListFilter(items, (project) => project.name);
 
   function refreshProjects() {
     void queryClient.invalidateQueries({ queryKey: trpc.projects.list.queryKey({ workspaceId }) });
@@ -278,55 +280,66 @@ export default function WorkspacePage() {
             }
           />
         ) : (
-          <ul className="mt-6 space-y-2">
-            {items.map((project) => (
-              <li
-                key={project.id}
-                className="group flex items-center gap-3 rounded-lg border border-foreground/8 bg-card p-4 transition-colors hover:border-brand/30 sm:gap-4 sm:px-5"
-              >
-                <Link
-                  href={`/p/${project.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-4 rounded-sm"
+          <>
+            {filter.enabled ? (
+              <ListFilter
+                label="Search projects"
+                query={filter.query}
+                onChange={filter.setQuery}
+                shown={filter.filtered.length}
+                total={items.length}
+              />
+            ) : null}
+            <ul className="mt-6 space-y-2">
+              {filter.filtered.map((project) => (
+                <li
+                  key={project.id}
+                  className="group flex items-center gap-3 rounded-lg border border-foreground/8 bg-card p-4 transition-colors hover:border-brand/30 sm:gap-4 sm:px-5"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 text-muted-foreground transition-colors group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
-                    <FolderGit2 className="size-4" aria-hidden="true" />
+                  <Link
+                    href={`/p/${project.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-4 rounded-sm"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 text-muted-foreground transition-colors group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
+                      <FolderGit2 className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                        {project.name}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+                        {project.description ?? "Datasets, agents, evaluators, and experiments."}
+                      </p>
+                      <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground md:hidden">
+                        Created {new Date(project.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </Link>
+                  <span className="hidden shrink-0 font-mono text-xs text-muted-foreground md:block">
+                    {new Date(project.createdAt).toLocaleDateString(undefined, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
                   </span>
-                  <div className="min-w-0">
-                    <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
-                      {project.name}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
-                      {project.description ?? "Datasets, agents, evaluators, and experiments."}
-                    </p>
-                    <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground md:hidden">
-                      Created {new Date(project.createdAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </Link>
-                <span className="hidden shrink-0 font-mono text-xs text-muted-foreground md:block">
-                  {new Date(project.createdAt).toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </span>
-                <Link
-                  href={`/p/${project.id}`}
-                  aria-label={`Open ${project.name}`}
-                  className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                >
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </Link>
-                {canWrite ? (
-                  <ConfirmDelete
-                    name={project.name}
-                    onConfirm={() => handleDeleteProject(project.id)}
-                    pending={deleteProject.isPending}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
+                  <Link
+                    href={`/p/${project.id}`}
+                    aria-label={`Open ${project.name}`}
+                    className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    <ArrowUpRight className="size-4" aria-hidden="true" />
+                  </Link>
+                  {canWrite ? (
+                    <ConfirmDelete
+                      name={project.name}
+                      onConfirm={() => handleDeleteProject(project.id)}
+                      pending={deleteProject.isPending}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
 

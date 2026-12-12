@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { DotChart } from "@/components/dot-matrix";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
+import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -82,6 +83,7 @@ export default function DashboardPage() {
   const createWorkspace = useMutation(trpc.workspaces.create.mutationOptions());
 
   const items = workspaces.data ?? [];
+  const filter = useListFilter(items, (workspace) => workspace.name);
   const owned = items.filter((workspace) => workspace.role === "owner");
   const shared = items.filter((workspace) => workspace.role !== "owner");
   const created = weeklyBuckets(items.map((workspace) => workspace.createdAt));
@@ -224,46 +226,57 @@ export default function DashboardPage() {
             }
           />
         ) : (
-          <ul className="mt-6 space-y-2">
-            {items.map((workspace) => (
-              <li key={workspace.id}>
-                <Link
-                  href={`/w/${workspace.id}`}
-                  className="group flex items-center gap-4 rounded-lg border border-foreground/8 bg-card p-4 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-brand/35 hover:bg-accent/35 sm:px-5"
-                >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 font-mono text-sm text-muted-foreground transition-colors group-hover:border-brand/20 group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
-                    {workspace.name.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
-                        {workspace.name}
-                      </span>
-                      <span className="rounded-full border border-foreground/8 px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground uppercase">
-                        {workspace.role}
-                      </span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
-                      {workspace.description ?? "Projects and evaluation assets for your team."}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <span className="hidden font-mono text-xs text-muted-foreground md:block">
-                      {new Date(workspace.createdAt).toLocaleDateString(undefined, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
+          <>
+            {filter.enabled ? (
+              <ListFilter
+                label="Search workspaces"
+                query={filter.query}
+                onChange={filter.setQuery}
+                shown={filter.filtered.length}
+                total={items.length}
+              />
+            ) : null}
+            <ul className="mt-6 space-y-2">
+              {filter.filtered.map((workspace) => (
+                <li key={workspace.id}>
+                  <Link
+                    href={`/w/${workspace.id}`}
+                    className="group flex items-center gap-4 rounded-lg border border-foreground/8 bg-card p-4 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-brand/35 hover:bg-accent/35 sm:px-5"
+                  >
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 font-mono text-sm text-muted-foreground transition-colors group-hover:border-brand/20 group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
+                      {workspace.name.charAt(0).toUpperCase()}
                     </span>
-                    <ArrowUpRight
-                      className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-deep dark:group-hover:text-brand"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                          {workspace.name}
+                        </span>
+                        <span className="rounded-full border border-foreground/8 px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground uppercase">
+                          {workspace.role}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
+                        {workspace.description ?? "Projects and evaluation assets for your team."}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-4">
+                      <span className="hidden font-mono text-xs text-muted-foreground md:block">
+                        {new Date(workspace.createdAt).toLocaleDateString(undefined, {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </span>
+                      <ArrowUpRight
+                        className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-deep dark:group-hover:text-brand"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>

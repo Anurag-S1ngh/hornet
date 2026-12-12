@@ -14,6 +14,7 @@ import { DatasetVersions } from "@/components/dataset-versions";
 import { EditButton, EditDetailsForm } from "@/components/edit-details";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
+import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
 
 const EXAMPLE_ITEMS = `[
@@ -81,6 +82,7 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
   const createVersion = useMutation(trpc.datasets.createVersion.mutationOptions());
   const updateDataset = useMutation(trpc.datasets.update.mutationOptions());
   const itemsList = datasets.data ?? [];
+  const filter = useListFilter(itemsList, (dataset) => dataset.name);
   const parsedItems = parseItems(items);
 
   function refresh() {
@@ -243,143 +245,159 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
           }
         />
       ) : (
-        <ul className="mt-6 space-y-3">
-          {itemsList.map((dataset) => (
-            <li
-              key={dataset.id}
-              className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5"
-            >
-              {editingId === dataset.id ? (
-                <EditDetailsForm
-                  id={`dataset-edit-${dataset.id}`}
-                  initial={dataset}
-                  pending={updateDataset.isPending}
-                  onSave={(changes) => handleSave(dataset.id, changes)}
-                  onCancel={() => setEditingId(null)}
-                />
-              ) : (
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
-                      <Database className="size-4" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
-                        {dataset.name}
-                      </p>
-                      <p className="mt-1 break-words text-sm leading-5 text-muted-foreground">
-                        {dataset.description ?? "Versioned evaluation test cases."}
-                      </p>
-                      <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground">
-                        Created{" "}
-                        {new Date(dataset.createdAt).toLocaleDateString(undefined, {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </p>
+        <>
+          {filter.enabled ? (
+            <ListFilter
+              label="Search datasets"
+              query={filter.query}
+              onChange={filter.setQuery}
+              shown={filter.filtered.length}
+              total={itemsList.length}
+            />
+          ) : null}
+          <ul className="mt-6 space-y-3">
+            {filter.filtered.map((dataset) => (
+              <li
+                key={dataset.id}
+                className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5"
+              >
+                {editingId === dataset.id ? (
+                  <EditDetailsForm
+                    id={`dataset-edit-${dataset.id}`}
+                    initial={dataset}
+                    pending={updateDataset.isPending}
+                    onSave={(changes) => handleSave(dataset.id, changes)}
+                    onCancel={() => setEditingId(null)}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/60 text-muted-foreground">
+                        <Database className="size-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                          {dataset.name}
+                        </p>
+                        <p className="mt-1 break-words text-sm leading-5 text-muted-foreground">
+                          {dataset.description ?? "Versioned evaluation test cases."}
+                        </p>
+                        <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground">
+                          Created{" "}
+                          {new Date(dataset.createdAt).toLocaleDateString(undefined, {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={historyFor === dataset.id}
+                        aria-controls={`versions-${dataset.id}`}
+                        onClick={() =>
+                          setHistoryFor((current) => (current === dataset.id ? null : dataset.id))
+                        }
+                      >
+                        <History data-icon="inline-start" />
+                        Versions
+                      </Button>
+                      {canWrite ? (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            aria-expanded={versionFor === dataset.id}
+                            aria-controls={`version-form-${dataset.id}`}
+                            onClick={() =>
+                              setVersionFor((current) =>
+                                current === dataset.id ? null : dataset.id,
+                              )
+                            }
+                          >
+                            {versionFor === dataset.id ? (
+                              <ChevronUp data-icon="inline-start" />
+                            ) : (
+                              <ChevronDown data-icon="inline-start" />
+                            )}
+                            New version
+                          </Button>
+                          <EditButton
+                            name={dataset.name}
+                            onClick={() => setEditingId(dataset.id)}
+                          />
+                          <ConfirmDelete
+                            name={dataset.name}
+                            onConfirm={() => handleDelete(dataset.id)}
+                            pending={deleteDataset.isPending}
+                          />
+                        </>
+                      ) : null}
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-expanded={historyFor === dataset.id}
-                      aria-controls={`versions-${dataset.id}`}
-                      onClick={() =>
-                        setHistoryFor((current) => (current === dataset.id ? null : dataset.id))
-                      }
-                    >
-                      <History data-icon="inline-start" />
-                      Versions
-                    </Button>
-                    {canWrite ? (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          aria-expanded={versionFor === dataset.id}
-                          aria-controls={`version-form-${dataset.id}`}
-                          onClick={() =>
-                            setVersionFor((current) => (current === dataset.id ? null : dataset.id))
-                          }
-                        >
-                          {versionFor === dataset.id ? (
-                            <ChevronUp data-icon="inline-start" />
-                          ) : (
-                            <ChevronDown data-icon="inline-start" />
-                          )}
-                          New version
-                        </Button>
-                        <EditButton name={dataset.name} onClick={() => setEditingId(dataset.id)} />
-                        <ConfirmDelete
-                          name={dataset.name}
-                          onConfirm={() => handleDelete(dataset.id)}
-                          pending={deleteDataset.isPending}
-                        />
-                      </>
+                )}
+
+                {historyFor === dataset.id ? (
+                  <div
+                    id={`versions-${dataset.id}`}
+                    className="mt-5 space-y-3 rounded-md border border-foreground/10 bg-muted/25 p-4"
+                  >
+                    <p className="label-caps">Versions</p>
+                    <DatasetVersions datasetId={dataset.id} />
+                  </div>
+                ) : null}
+
+                {versionFor === dataset.id ? (
+                  <form
+                    id={`version-form-${dataset.id}`}
+                    onSubmit={(event) => handleVersion(event, dataset.id)}
+                    className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label htmlFor={`items-${dataset.id}`}>Test cases (JSON array)</Label>
+                      <span
+                        aria-live="polite"
+                        className={`font-mono text-xs ${parsedItems ? "text-success" : "text-destructive"}`}
+                      >
+                        {parsedItems
+                          ? `${parsedItems.length} valid item${parsedItems.length === 1 ? "" : "s"}`
+                          : "Invalid or duplicate items"}
+                      </span>
+                    </div>
+                    <Textarea
+                      id={`items-${dataset.id}`}
+                      value={items}
+                      onChange={(event) => setItems(event.target.value)}
+                      rows={12}
+                      spellCheck={false}
+                      className="bg-background font-mono text-xs leading-5"
+                      aria-describedby={`items-hint-${dataset.id}`}
+                    />
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p
+                        id={`items-hint-${dataset.id}`}
+                        className="text-xs leading-5 text-muted-foreground"
+                      >
+                        Each item needs a unique externalId and an input.
+                      </p>
+                      <Button type="submit" disabled={createVersion.isPending || !parsedItems}>
+                        {createVersion.isPending ? "Snapshotting…" : "Create immutable version"}
+                      </Button>
+                    </div>
+                    {createVersion.error ? (
+                      <p role="alert" className="text-sm text-destructive">
+                        {createVersion.error.message}
+                      </p>
                     ) : null}
-                  </div>
-                </div>
-              )}
-
-              {historyFor === dataset.id ? (
-                <div
-                  id={`versions-${dataset.id}`}
-                  className="mt-5 space-y-3 rounded-md border border-foreground/10 bg-muted/25 p-4"
-                >
-                  <p className="label-caps">Versions</p>
-                  <DatasetVersions datasetId={dataset.id} />
-                </div>
-              ) : null}
-
-              {versionFor === dataset.id ? (
-                <form
-                  id={`version-form-${dataset.id}`}
-                  onSubmit={(event) => handleVersion(event, dataset.id)}
-                  className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Label htmlFor={`items-${dataset.id}`}>Test cases (JSON array)</Label>
-                    <span
-                      aria-live="polite"
-                      className={`font-mono text-xs ${parsedItems ? "text-success" : "text-destructive"}`}
-                    >
-                      {parsedItems
-                        ? `${parsedItems.length} valid item${parsedItems.length === 1 ? "" : "s"}`
-                        : "Invalid or duplicate items"}
-                    </span>
-                  </div>
-                  <Textarea
-                    id={`items-${dataset.id}`}
-                    value={items}
-                    onChange={(event) => setItems(event.target.value)}
-                    rows={12}
-                    spellCheck={false}
-                    className="bg-background font-mono text-xs leading-5"
-                    aria-describedby={`items-hint-${dataset.id}`}
-                  />
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p
-                      id={`items-hint-${dataset.id}`}
-                      className="text-xs leading-5 text-muted-foreground"
-                    >
-                      Each item needs a unique externalId and an input.
-                    </p>
-                    <Button type="submit" disabled={createVersion.isPending || !parsedItems}>
-                      {createVersion.isPending ? "Snapshotting…" : "Create immutable version"}
-                    </Button>
-                  </div>
-                  {createVersion.error ? (
-                    <p role="alert" className="text-sm text-destructive">
-                      {createVersion.error.message}
-                    </p>
-                  ) : null}
-                </form>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                  </form>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

@@ -14,6 +14,7 @@ import { JsonEditor, parseJson } from "@/components/json-editor";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
+import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
 
 const CONFIG_TEMPLATES: Record<string, unknown> = {
@@ -282,6 +283,7 @@ export default function EvaluatorsPage() {
   const deleteEvaluator = useMutation(trpc.evaluators.delete.mutationOptions());
 
   const items = evaluators.data ?? [];
+  const filter = useListFilter(items, (evaluator) => evaluator.name);
 
   function refresh() {
     queryClient.invalidateQueries({
@@ -387,17 +389,28 @@ export default function EvaluatorsPage() {
           }
         />
       ) : (
-        <ul className="mt-6 space-y-3">
-          {items.map((evaluator) => (
-            <EvaluatorRow
-              key={evaluator.id}
-              evaluator={evaluator}
-              canWrite={canWrite}
-              onDelete={handleDelete}
-              deletePending={deleteEvaluator.isPending}
+        <>
+          {filter.enabled ? (
+            <ListFilter
+              label="Search evaluators"
+              query={filter.query}
+              onChange={filter.setQuery}
+              shown={filter.filtered.length}
+              total={items.length}
             />
-          ))}
-        </ul>
+          ) : null}
+          <ul className="mt-6 space-y-3">
+            {filter.filtered.map((evaluator) => (
+              <EvaluatorRow
+                key={evaluator.id}
+                evaluator={evaluator}
+                canWrite={canWrite}
+                onDelete={handleDelete}
+                deletePending={deleteEvaluator.isPending}
+              />
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
