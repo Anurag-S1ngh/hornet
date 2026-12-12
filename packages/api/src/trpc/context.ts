@@ -17,6 +17,8 @@ export type Context = {
   db: Database;
   user: AuthUser | null;
   apiKey?: ApiKeyPrincipal | null;
+  /** refresh-session id behind the current access token, when signed in with a session */
+  sessionId?: string;
   /** client IP for rate limiting; absent in tests and non-HTTP callers */
   ip?: string;
   cookies: {

@@ -5,7 +5,7 @@ import { apiKeysTable, sessionsTable } from "@hornet/db/schema";
 
 import { verifyAccessToken } from "./jwt";
 
-export type AuthenticatedUser = { id: string; email: string; name: string };
+export type AuthenticatedUser = { id: string; email: string; name: string; sessionId: string };
 
 /**
  * Resolves the user for an access token. The JWT signature alone is not enough: the session it
@@ -41,7 +41,7 @@ export async function authenticate(
     return null;
   }
 
-  return { id: payload.sub, email: payload.email, name: payload.name };
+  return { id: payload.sub, email: payload.email, name: payload.name, sessionId: payload.sid };
 }
 
 const API_KEY_PATTERN = /^Bearer\s+(hrnt_[A-Za-z0-9_-]{20,})\s*$/;

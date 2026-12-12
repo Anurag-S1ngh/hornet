@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   getProfile,
   getSession,
@@ -8,12 +9,16 @@ import {
   signup,
 } from "../../modules/auth/auth.service";
 import { requestPasswordReset, resetPassword } from "../../modules/auth/password-reset.service";
+import { changeEmail, changePassword, updateProfile } from "../../modules/auth/account.service";
 import {
   authResultOutput,
   authUserOutput,
   loginInput,
   logoutOutput,
   requestPasswordResetInput,
+  updateProfileInput,
+  changeEmailInput,
+  changePasswordInput,
   resetPasswordInput,
   signupInput,
 } from "../../modules/auth/auth.schema";
@@ -43,5 +48,17 @@ export const authRouter = router({
     .input(resetPasswordInput)
     .output(logoutOutput)
     .mutation(({ ctx, input }) => resetPassword(ctx, input)),
+  updateProfile: protectedProcedure
+    .input(updateProfileInput)
+    .output(authUserOutput)
+    .mutation(({ ctx, input }) => updateProfile(ctx, ctx.user.id, input)),
+  changeEmail: protectedProcedure
+    .input(changeEmailInput)
+    .output(authUserOutput)
+    .mutation(({ ctx, input }) => changeEmail(ctx, ctx.user.id, input)),
+  changePassword: protectedProcedure
+    .input(changePasswordInput)
+    .output(z.object({ otherSessionsSignedOut: z.number().int() }))
+    .mutation(({ ctx, input }) => changePassword(ctx, ctx.user.id, input)),
   me: protectedProcedure.output(authUserOutput).query(({ ctx }) => getProfile(ctx, ctx.user.id)),
 });

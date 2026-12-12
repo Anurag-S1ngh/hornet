@@ -12,11 +12,13 @@ export async function createContext(opts: CreateExpressContextOptions): Promise<
   // A request with an Authorization header is an API-key request; cookies are ignored so a
   // key can never be combined with a browser session. An invalid key is unauthenticated.
   const apiKey = authorization ? await authenticateApiKey(db, authorization) : null;
-  const user = authorization ? null : await authenticate(db, cookies[ACCESS_COOKIE_NAME]);
+  const session = authorization ? null : await authenticate(db, cookies[ACCESS_COOKIE_NAME]);
+  const user = session ? { id: session.id, email: session.email, name: session.name } : null;
 
   return {
     db,
     user,
+    sessionId: session?.sessionId,
     apiKey,
     ip: opts.req.ip,
     cookies: {

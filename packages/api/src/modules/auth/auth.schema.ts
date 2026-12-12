@@ -42,3 +42,21 @@ export const resetPasswordInput = z.object({
 
 export type RequestPasswordResetInput = z.infer<typeof requestPasswordResetInput>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordInput>;
+
+export const updateProfileInput = z.object({
+  name: z.string().trim().min(2).max(80),
+});
+
+export const changeEmailInput = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  currentPassword: z.string().min(1).max(128),
+});
+
+export const changePasswordInput = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: passwordSchema,
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
+export type ChangeEmailInput = z.infer<typeof changeEmailInput>;
+export type ChangePasswordInput = z.infer<typeof changePasswordInput>;
