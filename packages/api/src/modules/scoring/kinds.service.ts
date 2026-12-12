@@ -1,6 +1,6 @@
 import Ajv from "ajv";
 import { TRPCError } from "@trpc/server";
-import { EVAL_SECRET_PREFIX, isAllowedAuthEnv } from "./evaluators/custom-http";
+import { EVAL_SECRET_PREFIX, isAllowedAuthEnv } from "./eval-secrets";
 import { asc, eq } from "drizzle-orm";
 import { evaluatorKindsTable } from "@hornet/db/schema";
 import type { Context } from "../../trpc/context";

@@ -20,7 +20,11 @@ export const projectAgentsInput = z.object({ projectId: z.uuid() });
 
 export const createAgentVersionInput = z.object({
   agentId: z.uuid(),
-  config: z.record(z.string(), z.unknown()),
+  // the worker needs a reachable http(s) endpoint; extra keys are kept for the agent's own use
+  config: z.looseObject({
+    endpoint: z.url({ protocol: /^https?$/, error: "endpoint must be an http or https URL" }),
+    headers: z.record(z.string(), z.string()).optional(),
+  }),
 });
 
 export const agentVersionsInput = z.object({ agentId: z.uuid() });

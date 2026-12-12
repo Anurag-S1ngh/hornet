@@ -5,7 +5,10 @@ const descriptionSchema = z.string().trim().max(500);
 
 const datasetItemInput = z.object({
   externalId: z.string().trim().min(1).max(200),
-  input: z.unknown(),
+  // stored as NOT NULL jsonb; reject here instead of failing the insert with a 500
+  input: z.unknown().refine((value) => value !== undefined && value !== null, {
+    error: "input is required",
+  }),
   expected: z.unknown().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });

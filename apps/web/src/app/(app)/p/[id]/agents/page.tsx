@@ -72,9 +72,14 @@ function AgentRow({
       toast.error("Config must be a JSON object");
       return;
     }
+    const endpoint = (parsed.value as { endpoint?: unknown }).endpoint;
+    if (typeof endpoint !== "string" || !/^https?:\/\/[^\s]+$/i.test(endpoint)) {
+      toast.error('Config needs an "endpoint" with an http:// or https:// URL');
+      return;
+    }
 
     createVersion.mutate(
-      { agentId: agent.id, config: parsed.value as Record<string, unknown> },
+      { agentId: agent.id, config: parsed.value as { endpoint: string } & Record<string, unknown> },
       {
         onSuccess: () => {
           toast.success("Version created");

@@ -488,24 +488,18 @@ export async function compareExperiments(
   const ids = [input.baselineExperimentId, ...candidates];
   const rows = await loadExperiments(ctx.db, ids);
 
-  if (rows.length !== ids.length) {
+  // Authorize on the baseline's project before saying anything about the other ids, so the
+  // response can't reveal whether an experiment exists in a project the caller can't see.
+  const baselineRow = rows.find((row) => row.id === input.baselineExperimentId);
+  if (!baselineRow) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
   }
-
-  const projectIds = new Set(rows.map((row) => row.projectId));
-  if (projectIds.size > 1) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Experiments must belong to the same project",
-    });
-  }
-
-  const projectId = rows[0]?.projectId;
-  if (!projectId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
-  }
-
+  const projectId = baselineRow.projectId;
   await requireProjectRole(ctx, userId, projectId);
+
+  if (rows.length !== ids.length || rows.some((row) => row.projectId !== projectId)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
+  }
 
   const notTerminal = rows.find((row) => !TERMINAL.includes(row.status as never));
   if (notTerminal) {
@@ -516,10 +510,6 @@ export async function compareExperiments(
   }
 
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const baselineRow = byId.get(input.baselineExperimentId);
-  if (!baselineRow) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Baseline experiment not found" });
-  }
 
   const baseline = summaryOf(baselineRow);
 

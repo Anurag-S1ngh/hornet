@@ -1,18 +1,8 @@
 import { HttpEvaluatorError, isScore, postJson } from "../http";
+import { EVAL_SECRET_PREFIX, isAllowedAuthEnv } from "../eval-secrets";
 import type { Evaluator, EvaluatorResult } from "../types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
-
-/**
- * Only variables in this namespace may be forwarded. Evaluator configs are written by project
- * admins (and reachable via API keys), so an unrestricted name would let them send any server
- * secret (JWT_SECRET, DATABASE_URL, ...) to a URL they control.
- */
-export const EVAL_SECRET_PREFIX = "HORNET_EVAL_SECRET_";
-
-export function isAllowedAuthEnv(name: string) {
-  return name.startsWith(EVAL_SECRET_PREFIX) && name.length > EVAL_SECRET_PREFIX.length;
-}
 
 function authHeaders(authEnv: unknown): Record<string, string> | null {
   if (typeof authEnv !== "string" || authEnv.length === 0) {

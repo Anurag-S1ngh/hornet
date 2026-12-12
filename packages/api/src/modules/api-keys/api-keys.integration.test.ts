@@ -180,6 +180,52 @@ describe.skipIf(!DATABASE_URL)("project API keys", () => {
     });
   });
 
+  test("rejects bad inputs with a clear error instead of a 500", async () => {
+    const api = await keyCaller();
+    await expect(
+      api.agents.createVersion({ agentId: project.agentId, config: { headers: {} } as never }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      api.agents.createVersion({
+        agentId: project.agentId,
+        config: { endpoint: "ftp://x.example" },
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    const dataset = await one(
+      sql`select dataset_id from dataset_versions where id = ${project.datasetVersionId}`,
+    );
+    await expect(
+      api.datasets.createVersion({
+        datasetId: String(dataset.dataset_id),
+        items: [{ externalId: "no-input" } as never],
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  test("comparing against another project's experiment looks the same as a missing one", async () => {
+    const api = await keyCaller();
+    const own = await api.experiments.create({
+      projectId: project.id,
+      name: "own",
+      datasetVersionId: project.datasetVersionId,
+      agentVersionId: project.agentVersionId,
+    });
+    const missing = "00000000-0000-4000-8000-000000000000";
+    const results = await Promise.allSettled([
+      api.experiments.compare({
+        baselineExperimentId: own.id,
+        candidateExperimentIds: [otherProject.experimentId],
+      }),
+      api.experiments.compare({ baselineExperimentId: own.id, candidateExperimentIds: [missing] }),
+    ]);
+    const reasons = results.map((r) =>
+      r.status === "rejected" ? (r.reason as { code: string; message: string }) : null,
+    );
+    expect(reasons[0]).toMatchObject({ code: "NOT_FOUND" });
+    expect(reasons[0]?.message).toBe(reasons[1]?.message);
+  });
+
   test("a revoked key stops working immediately", async () => {
     const owner = createCaller({
       db,
