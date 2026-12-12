@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import type { Database } from "@hornet/db";
-import { sessionsTable } from "@hornet/db/schema";
+import { apiKeysTable, sessionsTable } from "@hornet/db/schema";
 
 import { verifyAccessToken } from "./jwt";
 
@@ -41,4 +42,29 @@ export async function authenticate(
   }
 
   return { id: payload.sub, email: payload.email, name: payload.name };
+}
+
+const API_KEY_PATTERN = /^Bearer\s+(hrnt_[A-Za-z0-9_-]{20,})\s*$/;
+
+/**
+ * Resolves a project API key from an `Authorization: Bearer hrnt_...` header. Keys are stored as
+ * SHA-256 hashes, so the lookup is by hash. Returns null for a missing, malformed, or revoked key.
+ */
+export async function authenticateApiKey(
+  db: Database,
+  authorization: string | undefined,
+): Promise<{ id: string; projectId: string } | null> {
+  const key = authorization?.match(API_KEY_PATTERN)?.[1];
+  if (!key) {
+    return null;
+  }
+
+  const keyHash = createHash("sha256").update(key).digest("hex");
+  const [apiKey] = await db
+    .select({ id: apiKeysTable.id, projectId: apiKeysTable.projectId })
+    .from(apiKeysTable)
+    .where(eq(apiKeysTable.keyHash, keyHash))
+    .limit(1);
+
+  return apiKey ?? null;
 }

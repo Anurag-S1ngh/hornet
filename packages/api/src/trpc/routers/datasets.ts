@@ -24,21 +24,21 @@ import {
 } from "../../modules/datasets/datasets.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
 import { router } from "../init";
-import { protectedProcedure } from "../middleware/auth";
+import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const datasetsRouter = router({
   create: protectedProcedure
     .input(createDatasetInput)
     .output(datasetOutput)
     .mutation(({ ctx, input }) => createDataset(ctx, ctx.user.id, input)),
-  list: protectedProcedure
+  list: projectProcedure
     .input(projectDatasetsInput)
     .output(datasetListOutput)
-    .query(({ ctx, input }) => listDatasets(ctx, ctx.user.id, input.projectId)),
-  get: protectedProcedure
+    .query(({ ctx, input }) => listDatasets(ctx, ctx.actorId, input.projectId)),
+  get: projectProcedure
     .input(datasetIdInput)
     .output(datasetOutput)
-    .query(({ ctx, input }) => getDataset(ctx, ctx.user.id, input.id)),
+    .query(({ ctx, input }) => getDataset(ctx, ctx.actorId, input.id)),
   update: protectedProcedure
     .input(updateDatasetInput)
     .output(datasetOutput)
@@ -47,16 +47,16 @@ export const datasetsRouter = router({
     .input(datasetIdInput)
     .output(deleteOutput)
     .mutation(({ ctx, input }) => deleteDataset(ctx, ctx.user.id, input.id)),
-  createVersion: protectedProcedure
+  createVersion: projectProcedure
     .input(createDatasetVersionInput)
     .output(datasetVersionOutput)
-    .mutation(({ ctx, input }) => createDatasetVersion(ctx, ctx.user.id, input)),
-  listVersions: protectedProcedure
+    .mutation(({ ctx, input }) => createDatasetVersion(ctx, ctx.actorId, input)),
+  listVersions: projectProcedure
     .input(datasetVersionsInput)
     .output(datasetVersionListOutput)
-    .query(({ ctx, input }) => listDatasetVersions(ctx, ctx.user.id, input.datasetId)),
-  listItems: protectedProcedure
+    .query(({ ctx, input }) => listDatasetVersions(ctx, ctx.actorId, input.datasetId)),
+  listItems: projectProcedure
     .input(versionIdInput)
     .output(datasetItemListOutput)
-    .query(({ ctx, input }) => listDatasetItems(ctx, ctx.user.id, input.id)),
+    .query(({ ctx, input }) => listDatasetItems(ctx, ctx.actorId, input.id)),
 });

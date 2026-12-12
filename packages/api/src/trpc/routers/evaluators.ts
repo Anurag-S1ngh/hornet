@@ -23,21 +23,21 @@ import {
 } from "../../modules/evaluators/evaluators.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
 import { router } from "../init";
-import { protectedProcedure } from "../middleware/auth";
+import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const evaluatorsRouter = router({
   create: protectedProcedure
     .input(createEvaluatorInput)
     .output(evaluatorOutput)
     .mutation(({ ctx, input }) => createEvaluator(ctx, ctx.user.id, input)),
-  list: protectedProcedure
+  list: projectProcedure
     .input(projectEvaluatorsInput)
     .output(evaluatorListOutput)
-    .query(({ ctx, input }) => listEvaluators(ctx, ctx.user.id, input.projectId)),
-  get: protectedProcedure
+    .query(({ ctx, input }) => listEvaluators(ctx, ctx.actorId, input.projectId)),
+  get: projectProcedure
     .input(evaluatorIdInput)
     .output(evaluatorOutput)
-    .query(({ ctx, input }) => getEvaluator(ctx, ctx.user.id, input.id)),
+    .query(({ ctx, input }) => getEvaluator(ctx, ctx.actorId, input.id)),
   update: protectedProcedure
     .input(updateEvaluatorInput)
     .output(evaluatorOutput)
@@ -50,12 +50,12 @@ export const evaluatorsRouter = router({
     .input(createEvaluatorVersionInput)
     .output(evaluatorVersionOutput)
     .mutation(({ ctx, input }) => createEvaluatorVersion(ctx, ctx.user.id, input)),
-  listVersions: protectedProcedure
+  listVersions: projectProcedure
     .input(evaluatorVersionsInput)
     .output(evaluatorVersionListOutput)
-    .query(({ ctx, input }) => listEvaluatorVersions(ctx, ctx.user.id, input.evaluatorId)),
-  listProjectVersions: protectedProcedure
+    .query(({ ctx, input }) => listEvaluatorVersions(ctx, ctx.actorId, input.evaluatorId)),
+  listProjectVersions: projectProcedure
     .input(projectEvaluatorsInput)
     .output(projectEvaluatorVersionListOutput)
-    .query(({ ctx, input }) => listProjectEvaluatorVersions(ctx, ctx.user.id, input.projectId)),
+    .query(({ ctx, input }) => listProjectEvaluatorVersions(ctx, ctx.actorId, input.projectId)),
 });

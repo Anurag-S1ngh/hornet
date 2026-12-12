@@ -199,7 +199,7 @@ export async function createExperiment(ctx: Context, userId: string, input: Crea
           concurrencyLimit: input.concurrencyLimit,
           timeoutMs: input.timeoutMs,
           maxRetries: input.maxRetries,
-          createdBy: userId,
+          createdBy: ctx.apiKey ? null : userId,
         })
         .returning(experimentColumns);
 

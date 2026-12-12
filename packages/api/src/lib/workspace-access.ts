@@ -11,6 +11,11 @@ export async function requireWorkspaceRole(
   workspaceId: string,
   roles?: WorkspaceRole[],
 ) {
+  // API keys are scoped to a single project and never act at workspace level.
+  if (ctx.apiKey) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Workspace not found" });
+  }
+
   const [membership] = await ctx.db
     .select({ role: workspaceMembersTable.role })
     .from(workspaceMembersTable)

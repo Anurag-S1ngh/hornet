@@ -19,3 +19,20 @@ export const isAuthed = t.middleware(({ ctx, next }) => {
 });
 
 export const protectedProcedure = t.procedure.use(isAuthed);
+
+/**
+ * For project-scoped procedures that CI may call with an API key. Passes `actorId`, the id
+ * services use for access checks; with a key, project-access enforces the key's project.
+ * Only use this where the service authorizes through requireProjectRole.
+ */
+export const projectProcedure = t.procedure.use(({ ctx, next }) => {
+  if (ctx.user) {
+    return next({ ctx: { ...ctx, actorId: ctx.user.id } });
+  }
+
+  if (ctx.apiKey) {
+    return next({ ctx: { ...ctx, actorId: `api-key:${ctx.apiKey.id}` } });
+  }
+
+  throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
+});

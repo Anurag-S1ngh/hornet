@@ -26,21 +26,21 @@ import {
 } from "../../modules/comparison/version-comparison.schema";
 import { listAgentVersionRuns } from "../../modules/comparison/version-comparison.service";
 import { router } from "../init";
-import { protectedProcedure } from "../middleware/auth";
+import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const agentsRouter = router({
   create: protectedProcedure
     .input(createAgentInput)
     .output(agentOutput)
     .mutation(({ ctx, input }) => createAgent(ctx, ctx.user.id, input)),
-  list: protectedProcedure
+  list: projectProcedure
     .input(projectAgentsInput)
     .output(agentListOutput)
-    .query(({ ctx, input }) => listAgents(ctx, ctx.user.id, input.projectId)),
-  get: protectedProcedure
+    .query(({ ctx, input }) => listAgents(ctx, ctx.actorId, input.projectId)),
+  get: projectProcedure
     .input(agentIdInput)
     .output(agentOutput)
-    .query(({ ctx, input }) => getAgent(ctx, ctx.user.id, input.id)),
+    .query(({ ctx, input }) => getAgent(ctx, ctx.actorId, input.id)),
   update: protectedProcedure
     .input(updateAgentInput)
     .output(agentOutput)
@@ -49,16 +49,16 @@ export const agentsRouter = router({
     .input(agentIdInput)
     .output(deleteOutput)
     .mutation(({ ctx, input }) => deleteAgent(ctx, ctx.user.id, input.id)),
-  createVersion: protectedProcedure
+  createVersion: projectProcedure
     .input(createAgentVersionInput)
     .output(agentVersionOutput)
-    .mutation(({ ctx, input }) => createAgentVersion(ctx, ctx.user.id, input)),
-  listVersions: protectedProcedure
+    .mutation(({ ctx, input }) => createAgentVersion(ctx, ctx.actorId, input)),
+  listVersions: projectProcedure
     .input(agentVersionsInput)
     .output(agentVersionListOutput)
-    .query(({ ctx, input }) => listAgentVersions(ctx, ctx.user.id, input.agentId)),
-  versionRuns: protectedProcedure
+    .query(({ ctx, input }) => listAgentVersions(ctx, ctx.actorId, input.agentId)),
+  versionRuns: projectProcedure
     .input(agentVersionRunsInput)
     .output(agentVersionRunsOutput)
-    .query(({ ctx, input }) => listAgentVersionRuns(ctx, ctx.user.id, input.id)),
+    .query(({ ctx, input }) => listAgentVersionRuns(ctx, ctx.actorId, input.id)),
 });

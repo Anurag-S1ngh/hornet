@@ -53,21 +53,21 @@ import {
 } from "../../modules/experiments/experiments.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
 import { router } from "../init";
-import { protectedProcedure } from "../middleware/auth";
+import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const experimentsRouter = router({
-  create: protectedProcedure
+  create: projectProcedure
     .input(createExperimentInput)
     .output(experimentOutput)
-    .mutation(({ ctx, input }) => createExperiment(ctx, ctx.user.id, input)),
-  list: protectedProcedure
+    .mutation(({ ctx, input }) => createExperiment(ctx, ctx.actorId, input)),
+  list: projectProcedure
     .input(projectExperimentsInput)
     .output(experimentListOutput)
-    .query(({ ctx, input }) => listExperiments(ctx, ctx.user.id, input.projectId)),
-  get: protectedProcedure
+    .query(({ ctx, input }) => listExperiments(ctx, ctx.actorId, input.projectId)),
+  get: projectProcedure
     .input(experimentIdInput)
     .output(experimentDetailOutput)
-    .query(({ ctx, input }) => getExperiment(ctx, ctx.user.id, input.id)),
+    .query(({ ctx, input }) => getExperiment(ctx, ctx.actorId, input.id)),
   update: protectedProcedure
     .input(updateExperimentInput)
     .output(experimentOutput)
@@ -76,48 +76,48 @@ export const experimentsRouter = router({
     .input(experimentIdInput)
     .output(deleteOutput)
     .mutation(({ ctx, input }) => deleteExperiment(ctx, ctx.user.id, input.id)),
-  start: protectedProcedure
+  start: projectProcedure
     .input(experimentIdInput)
     .output(deleteOutput)
-    .mutation(({ ctx, input }) => startExperiment(ctx, ctx.user.id, input.id)),
-  cancel: protectedProcedure
+    .mutation(({ ctx, input }) => startExperiment(ctx, ctx.actorId, input.id)),
+  cancel: projectProcedure
     .input(experimentIdInput)
     .output(deleteOutput)
-    .mutation(({ ctx, input }) => cancelExperiment(ctx, ctx.user.id, input.id)),
-  retryFailed: protectedProcedure
+    .mutation(({ ctx, input }) => cancelExperiment(ctx, ctx.actorId, input.id)),
+  retryFailed: projectProcedure
     .input(experimentIdInput)
     .output(deleteOutput)
-    .mutation(({ ctx, input }) => retryFailedTasks(ctx, ctx.user.id, input.id)),
-  progress: protectedProcedure
+    .mutation(({ ctx, input }) => retryFailedTasks(ctx, ctx.actorId, input.id)),
+  progress: projectProcedure
     .input(experimentIdInput)
     .output(executionProgressOutput)
-    .query(({ ctx, input }) => getExecutionProgress(ctx, ctx.user.id, input.id)),
-  tasks: protectedProcedure
+    .query(({ ctx, input }) => getExecutionProgress(ctx, ctx.actorId, input.id)),
+  tasks: projectProcedure
     .input(taskListInput)
     .output(taskListOutput)
-    .query(({ ctx, input }) => listTasks(ctx, ctx.user.id, input)),
-  task: protectedProcedure
+    .query(({ ctx, input }) => listTasks(ctx, ctx.actorId, input)),
+  task: projectProcedure
     .input(taskDetailInput)
     .output(taskDetailOutput)
-    .query(({ ctx, input }) => getTaskDetail(ctx, ctx.user.id, input.id)),
-  metrics: protectedProcedure
+    .query(({ ctx, input }) => getTaskDetail(ctx, ctx.actorId, input.id)),
+  metrics: projectProcedure
     .input(metricsInput)
     .output(experimentMetricsOutput)
-    .query(({ ctx, input }) => getExperimentMetrics(ctx, ctx.user.id, input.experimentId)),
-  results: protectedProcedure
+    .query(({ ctx, input }) => getExperimentMetrics(ctx, ctx.actorId, input.experimentId)),
+  results: projectProcedure
     .input(resultsInput)
     .output(resultsOutput)
-    .query(({ ctx, input }) => listExperimentResults(ctx, ctx.user.id, input)),
-  compare: protectedProcedure
+    .query(({ ctx, input }) => listExperimentResults(ctx, ctx.actorId, input)),
+  compare: projectProcedure
     .input(compareExperimentsInput)
     .output(compareExperimentsOutput)
-    .query(({ ctx, input }) => compareExperiments(ctx, ctx.user.id, input)),
-  comparable: protectedProcedure
+    .query(({ ctx, input }) => compareExperiments(ctx, ctx.actorId, input)),
+  comparable: projectProcedure
     .input(comparableExperimentsInput)
     .output(comparableExperimentsOutput)
-    .query(({ ctx, input }) => listComparableExperiments(ctx, ctx.user.id, input.projectId)),
-  compareVersions: protectedProcedure
+    .query(({ ctx, input }) => listComparableExperiments(ctx, ctx.actorId, input.projectId)),
+  compareVersions: projectProcedure
     .input(compareVersionsInput)
     .output(compareVersionsOutput)
-    .query(({ ctx, input }) => compareAgentVersions(ctx, ctx.user.id, input)),
+    .query(({ ctx, input }) => compareAgentVersions(ctx, ctx.actorId, input)),
 });

@@ -10,9 +10,13 @@ export type CookieOptions = {
   maxAge?: number;
 };
 
+/** Set when the request authenticated with a project API key instead of a user session. */
+export type ApiKeyPrincipal = { id: string; projectId: string };
+
 export type Context = {
   db: Database;
   user: AuthUser | null;
+  apiKey?: ApiKeyPrincipal | null;
   cookies: {
     get(name: string): string | undefined;
     set(name: string, value: string, options?: CookieOptions): void;
