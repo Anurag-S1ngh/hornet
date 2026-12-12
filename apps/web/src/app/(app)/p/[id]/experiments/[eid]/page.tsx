@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@hornet/ui/components/button";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FlaskConical, Pencil, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { ExperimentSettingsForm } from "@/components/experiment-settings-form";
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
+import { TaskResults } from "@/components/task-results";
 import { EmptyState, ListSkeleton, QueryError } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
 
@@ -55,15 +56,6 @@ export default function ExperimentDetailPage() {
       { refetchInterval: live ? 5000 : false },
     ),
   );
-  const results = useInfiniteQuery(
-    trpc.experiments.results.infiniteQueryOptions(
-      { experimentId, limit: 20 },
-      {
-        getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-        refetchInterval: live ? 5000 : false,
-      },
-    ),
-  );
 
   const start = useMutation(trpc.experiments.start.mutationOptions());
   const cancel = useMutation(trpc.experiments.cancel.mutationOptions());
@@ -78,7 +70,7 @@ export default function ExperimentDetailPage() {
     }
 
     void queryClient.invalidateQueries({
-      queryKey: trpc.experiments.results.infiniteQueryKey({ experimentId, limit: 20 }),
+      queryKey: trpc.experiments.results.pathKey(),
     });
     void queryClient.invalidateQueries({
       queryKey: trpc.experiments.metrics.queryKey({ experimentId }),
@@ -99,7 +91,7 @@ export default function ExperimentDetailPage() {
       queryKey: trpc.experiments.metrics.queryKey({ experimentId }),
     });
     queryClient.invalidateQueries({
-      queryKey: trpc.experiments.results.infiniteQueryKey({ experimentId, limit: 20 }),
+      queryKey: trpc.experiments.results.pathKey(),
     });
     queryClient.invalidateQueries({
       queryKey: trpc.experiments.list.queryKey({ projectId }),
@@ -216,7 +208,6 @@ export default function ExperimentDetailPage() {
 
   const data = experiment.data;
   const pageCounts = progress.data?.counts;
-  const flatResults = results.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <section className="space-y-10">
@@ -451,80 +442,7 @@ export default function ExperimentDetailPage() {
         )}
       </div>
 
-      <div>
-        <div className="flex items-baseline justify-between">
-          <h3 className="font-display text-xl tracking-tight">Results</h3>
-          <p className="label-caps">{flatResults.length} loaded</p>
-        </div>
-
-        {results.isLoading ? (
-          <div
-            className="mt-4 h-24 animate-pulse bg-muted"
-            aria-busy="true"
-            aria-label="Loading results"
-          />
-        ) : results.isError ? (
-          <QueryError
-            title="We couldn’t load task results"
-            error={results.error}
-            onRetry={() => void results.refetch()}
-            pending={results.isRefetching}
-          />
-        ) : flatResults.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            No task results yet. Start the experiment to generate scored cases.
-          </p>
-        ) : (
-          <ul className="mt-4 divide-y divide-foreground/10 border-y border-foreground/10">
-            {flatResults.map((task) => (
-              <li key={task.id} className="px-2 py-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-xs">{task.externalId}</span>
-                    <StatusBadge status={task.status} />
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {task.passed === null ? "unscored" : task.passed ? "passed" : "failed"}
-                    </span>
-                  </div>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    attempts {task.attemptCount}
-                  </span>
-                </div>
-                {task.results.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {task.results.map((result) => (
-                      <details
-                        key={result.evaluatorVersionId}
-                        className="group max-w-full rounded-md border border-foreground/10 bg-background px-2.5 py-1.5 font-mono text-xs open:min-w-64"
-                      >
-                        <summary className="cursor-pointer list-none rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                          {result.kind}: {result.score === null ? "—" : result.score.toFixed(2)}
-                          <span className="ml-2 text-muted-foreground">· {result.status}</span>
-                        </summary>
-                        <p className="mt-2 max-w-md whitespace-normal break-words border-t border-foreground/10 pt-2 font-sans leading-5 text-muted-foreground">
-                          {result.reason ?? "No evaluator notes for this result."}
-                        </p>
-                      </details>
-                    ))}
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {results.hasNextPage ? (
-          <div className="mt-4 flex justify-center">
-            <Button
-              variant="outline"
-              onClick={() => results.fetchNextPage()}
-              disabled={results.isFetchingNextPage}
-            >
-              {results.isFetchingNextPage ? "Loading..." : "Load more"}
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <TaskResults experimentId={experimentId} live={live} />
     </section>
   );
 }
