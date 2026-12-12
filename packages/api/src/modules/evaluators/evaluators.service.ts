@@ -3,7 +3,11 @@ import { asc, desc, eq, max } from "drizzle-orm";
 import { evaluatorsTable, evaluatorVersionsTable } from "@hornet/db/schema";
 import { isForeignKeyViolation, isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
-import { requireActiveKind, validateEvaluatorConfig } from "../scoring/kinds.service";
+import {
+  assertSafeEvaluatorConfig,
+  requireActiveKind,
+  validateEvaluatorConfig,
+} from "../scoring/kinds.service";
 import type { WorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
 import type {
@@ -180,6 +184,7 @@ export async function createEvaluatorVersion(
 
   const kind = await requireActiveKind(ctx, input.kind);
   validateEvaluatorConfig(kind.configSchema, input.config);
+  assertSafeEvaluatorConfig(input.kind, input.config);
 
   try {
     const version = await ctx.db.transaction(async (tx) => {

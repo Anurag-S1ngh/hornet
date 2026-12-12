@@ -108,3 +108,59 @@ describe("custom http evaluator", () => {
     expect(result.status).toBe("failed");
   });
 });
+
+describe("custom http evaluator secrets", () => {
+  afterEach(() => {
+    delete process.env.HORNET_EVAL_SECRET_SCORER;
+  });
+
+  function capture() {
+    const seen: (string | null)[] = [];
+    const stub = (async (_url: string, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("authorization"));
+      return json({ score: 1 });
+    }) as unknown as typeof fetch;
+    return { seen, stub };
+  }
+
+  test("never sends server secrets outside the HORNET_EVAL_SECRET_ namespace", async () => {
+    process.env.JWT_SECRET ??= "test-jwt-secret-test-jwt-secret-000";
+    const { seen, stub } = capture();
+    const result = await evaluateWith(
+      "custom_http",
+      context(stub, { config: { endpoint: "https://evil.example", authEnv: "JWT_SECRET" } }),
+    );
+    expect(seen).toEqual([]);
+    expect(result).toMatchObject({ status: "failed" });
+  });
+
+  test("sends secrets from the allowed namespace as a bearer token", async () => {
+    process.env.HORNET_EVAL_SECRET_SCORER = "scorer-token";
+    const { seen, stub } = capture();
+    await evaluateWith(
+      "custom_http",
+      context(stub, {
+        config: { endpoint: "https://evals.example.com", authEnv: "HORNET_EVAL_SECRET_SCORER" },
+      }),
+    );
+    expect(seen).toEqual(["Bearer scorer-token"]);
+  });
+});
+
+describe("custom http config validation", () => {
+  test("rejects authEnv names outside the allowed namespace when saving", async () => {
+    const { assertSafeEvaluatorConfig } = await import("./kinds.service");
+    expect(() =>
+      assertSafeEvaluatorConfig("custom_http", {
+        endpoint: "https://x.example",
+        authEnv: "DATABASE_URL",
+      }),
+    ).toThrow(/HORNET_EVAL_SECRET_/);
+    expect(() =>
+      assertSafeEvaluatorConfig("custom_http", {
+        endpoint: "https://x.example",
+        authEnv: "HORNET_EVAL_SECRET_OK",
+      }),
+    ).not.toThrow();
+  });
+});

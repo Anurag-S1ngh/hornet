@@ -124,7 +124,7 @@ Built-in kinds:
 - `llm_judge` - OpenAI-compatible judge. `{ prompt, model?, timeoutMs?, scale?: "0-1" | "0-100" }`
 - `custom_http` - POSTs to your endpoint. `{ endpoint, headers?, authEnv?, timeoutMs? }`
 
-`custom_http` receives `{ taskId, input, expected, output, metadata, config }` and must return `{ score, passed?, reason?, metadata? }`. Use `authEnv` to name an environment variable holding the bearer token; secrets stay out of the database.
+`custom_http` receives `{ taskId, input, expected, output, metadata, config }` and must return `{ score, passed?, reason?, metadata? }`. Use `authEnv` to name a worker environment variable holding the bearer token; secrets stay out of the database. The name must start with `HORNET_EVAL_SECRET_` (for example `HORNET_EVAL_SECRET_SCORER`), so an evaluator can never forward other server secrets such as `JWT_SECRET` or `DATABASE_URL`.
 
 The LLM judge reads `LLM_JUDGE_BASE_URL`, `LLM_JUDGE_API_KEY`, and `LLM_JUDGE_MODEL` from the worker environment. It replies with strict JSON `{ "score": number, "reason": string }`.
 

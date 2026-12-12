@@ -3,9 +3,23 @@ import type { Evaluator, EvaluatorResult } from "../types";
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-function authHeaders(authEnv: unknown): Record<string, string> {
+/**
+ * Only variables in this namespace may be forwarded. Evaluator configs are written by project
+ * admins (and reachable via API keys), so an unrestricted name would let them send any server
+ * secret (JWT_SECRET, DATABASE_URL, ...) to a URL they control.
+ */
+export const EVAL_SECRET_PREFIX = "HORNET_EVAL_SECRET_";
+
+export function isAllowedAuthEnv(name: string) {
+  return name.startsWith(EVAL_SECRET_PREFIX) && name.length > EVAL_SECRET_PREFIX.length;
+}
+
+function authHeaders(authEnv: unknown): Record<string, string> | null {
   if (typeof authEnv !== "string" || authEnv.length === 0) {
     return {};
+  }
+  if (!isAllowedAuthEnv(authEnv)) {
+    return null;
   }
   const secret = process.env[authEnv];
   return secret ? { authorization: `Bearer ${secret}` } : {};
@@ -53,6 +67,14 @@ export const customHttpEvaluator: Evaluator = {
       return { status: "failed", reason: "Custom evaluator requires an endpoint" };
     }
 
+    const auth = authHeaders(ctx.config.authEnv);
+    if (auth === null) {
+      return {
+        status: "failed",
+        reason: `authEnv must name a variable starting with ${EVAL_SECRET_PREFIX}`,
+      };
+    }
+
     const timeoutMs =
       typeof ctx.config.timeoutMs === "number" ? ctx.config.timeoutMs : DEFAULT_TIMEOUT_MS;
     const extraHeaders =
@@ -62,7 +84,7 @@ export const customHttpEvaluator: Evaluator = {
 
     const request = () =>
       postJson(endpoint, {
-        headers: { ...extraHeaders, ...authHeaders(ctx.config.authEnv) },
+        headers: { ...extraHeaders, ...auth },
         body: {
           taskId: ctx.taskId,
           input: ctx.input,

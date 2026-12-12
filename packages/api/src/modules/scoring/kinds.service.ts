@@ -1,5 +1,6 @@
 import Ajv from "ajv";
 import { TRPCError } from "@trpc/server";
+import { EVAL_SECRET_PREFIX, isAllowedAuthEnv } from "./evaluators/custom-http";
 import { asc, eq } from "drizzle-orm";
 import { evaluatorKindsTable } from "@hornet/db/schema";
 import type { Context } from "../../trpc/context";
@@ -61,5 +62,17 @@ export function validateEvaluatorConfig(schema: unknown, config: unknown) {
         first?.message ?? "does not match the schema"
       }`,
     });
+  }
+}
+
+/** Checks that JSON Schema can't express, applied whenever an evaluator version is saved. */
+export function assertSafeEvaluatorConfig(kind: string, config: Record<string, unknown>) {
+  if (kind === "custom_http" && typeof config.authEnv === "string" && config.authEnv !== "") {
+    if (!isAllowedAuthEnv(config.authEnv)) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `Invalid evaluator config: authEnv must name a variable starting with ${EVAL_SECRET_PREFIX}`,
+      });
+    }
   }
 }
