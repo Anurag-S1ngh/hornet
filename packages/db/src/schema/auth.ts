@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable(
   "users",
@@ -35,5 +45,19 @@ export const sessionsTable = pgTable(
     uniqueIndex("sessions_token_hash_unique").on(table.tokenHash),
     index("sessions_user_expires_idx").on(table.userId, table.expiresAt),
     index("sessions_expires_at_idx").on(table.expiresAt),
+  ],
+);
+
+/** Fixed-window counters for rate limiting auth endpoints; one row per key per window. */
+export const authRateLimitsTable = pgTable(
+  "auth_rate_limits",
+  {
+    key: text("key").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.key, table.windowStart] }),
+    index("auth_rate_limits_window_start_idx").on(table.windowStart),
   ],
 );

@@ -17,6 +17,8 @@ export type Context = {
   db: Database;
   user: AuthUser | null;
   apiKey?: ApiKeyPrincipal | null;
+  /** client IP for rate limiting; absent in tests and non-HTTP callers */
+  ip?: string;
   cookies: {
     get(name: string): string | undefined;
     set(name: string, value: string, options?: CookieOptions): void;

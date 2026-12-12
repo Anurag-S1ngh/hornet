@@ -5,6 +5,7 @@ import { clearSessionCookies, setAccessCookie, setSessionCookies } from "../../l
 import { isUniqueViolation } from "../../lib/db-errors";
 import { signAccessToken } from "../../lib/jwt";
 import { hashPassword, verifyPassword } from "../../lib/password";
+import { assertUnder, authLimits, consume, hit } from "../../lib/rate-limit";
 import {
   generateRefreshToken,
   hashToken,
@@ -100,6 +101,10 @@ async function findSessionUser(ctx: Context, refreshToken: string) {
 }
 
 export async function signup(ctx: Context, input: SignupInput): Promise<AuthResult> {
+  if (ctx.ip) {
+    await consume(ctx.db, authLimits.signupPerIp(ctx.ip));
+  }
+
   const existing = await ctx.db
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -178,6 +183,13 @@ export async function signup(ctx: Context, input: SignupInput): Promise<AuthResu
 }
 
 export async function login(ctx: Context, input: LoginInput): Promise<AuthResult> {
+  // checked before the (deliberately slow) password hash, so floods cost little CPU
+  if (ctx.ip) {
+    await consume(ctx.db, authLimits.loginPerIp(ctx.ip));
+  }
+  const emailLimit = authLimits.loginFailuresPerEmail(input.email);
+  await assertUnder(ctx.db, emailLimit);
+
   const [user] = await ctx.db
     .select()
     .from(usersTable)
@@ -185,6 +197,7 @@ export async function login(ctx: Context, input: LoginInput): Promise<AuthResult
     .limit(1);
 
   if (!user) {
+    await hit(ctx.db, emailLimit);
     throw new TRPCError({
       code: "UNAUTHORIZED",
       message: "Invalid email or password",
@@ -194,6 +207,7 @@ export async function login(ctx: Context, input: LoginInput): Promise<AuthResult
   const passwordValid = await verifyPassword(input.password, user.passwordHash);
 
   if (!passwordValid) {
+    await hit(ctx.db, emailLimit);
     throw new TRPCError({
       code: "UNAUTHORIZED",
       message: "Invalid email or password",

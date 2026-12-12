@@ -18,6 +18,7 @@ export async function createContext(opts: CreateExpressContextOptions): Promise<
     db,
     user,
     apiKey,
+    ip: opts.req.ip,
     cookies: {
       get: (name) => cookies[name],
       set: (name, value, options) => opts.res.cookie(name, value, options ?? {}),

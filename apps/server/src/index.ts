@@ -16,6 +16,13 @@ initLogger({
 
 const app = express();
 
+// Behind a reverse proxy or load balancer, set TRUST_PROXY (e.g. "1" for one hop) so req.ip is
+// the real client address used for rate limiting, not the proxy's.
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY);
+  app.set("trust proxy", Number.isNaN(hops) ? process.env.TRUST_PROXY : hops);
+}
+
 app.use(evlog({ drain: process.env.NODE_ENV === "production" ? undefined : createFsDrain() }));
 
 app.use(

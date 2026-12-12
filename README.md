@@ -156,6 +156,7 @@ For a real deployment:
 - Serve web and API over HTTPS on the same site (for example `app.example.com` and `api.example.com`) and set `WEB_URL` to the web origin. Session cookies are `Secure` and `SameSite=Lax` in production, so they are not sent across different sites.
 - Run any number of `worker` replicas; tasks are claimed with row locks.
 - Use a managed Postgres in place of the bundled container by pointing `DATABASE_URL` at it.
+- Login and signup are rate limited per client IP and per email (counters live in Postgres). Behind a reverse proxy, set `TRUST_PROXY` to the number of proxy hops (usually `1`); otherwise every request looks like it comes from the proxy and shares one limit.
 
 ## Continuous Integration
 
