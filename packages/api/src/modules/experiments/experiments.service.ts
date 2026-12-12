@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, type SQL } from "drizzle-orm";
 import {
   agentsTable,
   agentVersionsTable,
@@ -276,9 +276,28 @@ export async function getExperiment(ctx: Context, userId: string, experimentId: 
   };
 }
 
+const DRAFT_ONLY_MESSAGE =
+  "Run settings and evaluators can only be changed while the experiment is a draft";
+
 export async function updateExperiment(ctx: Context, userId: string, input: UpdateExperimentInput) {
   const experiment = await findExperiment(ctx, input.id);
   await requireProjectRole(ctx, userId, experiment.projectId, ["owner", "admin"]);
+
+  // Renaming is always allowed. Anything that changes how tasks run or are scored is frozen once
+  // the experiment starts, so finished runs stay reproducible.
+  const changesRunConfig =
+    input.concurrencyLimit !== undefined ||
+    input.timeoutMs !== undefined ||
+    input.maxRetries !== undefined ||
+    input.evaluators !== undefined;
+
+  if (changesRunConfig && experiment.status !== "draft") {
+    throw new TRPCError({ code: "CONFLICT", message: DRAFT_ONLY_MESSAGE });
+  }
+
+  const target: SQL = changesRunConfig
+    ? (and(eq(experimentsTable.id, input.id), eq(experimentsTable.status, "draft")) as SQL)
+    : eq(experimentsTable.id, input.id);
 
   const values: {
     name?: string;
@@ -302,19 +321,19 @@ export async function updateExperiment(ctx: Context, userId: string, input: Upda
   try {
     const updated = await ctx.db.transaction(async (tx) => {
       const [row] = Object.keys(values).length
-        ? await tx
-            .update(experimentsTable)
-            .set(values)
-            .where(eq(experimentsTable.id, input.id))
-            .returning(experimentColumns)
+        ? await tx.update(experimentsTable).set(values).where(target).returning(experimentColumns)
         : await tx
             .select(experimentColumns)
             .from(experimentsTable)
-            .where(eq(experimentsTable.id, input.id))
+            .where(target)
+            .for("update")
             .limit(1);
 
       if (!row) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
+        // the row existed a moment ago, so it was started (or deleted) concurrently
+        throw changesRunConfig
+          ? new TRPCError({ code: "CONFLICT", message: DRAFT_ONLY_MESSAGE })
+          : new TRPCError({ code: "NOT_FOUND", message: "Experiment not found" });
       }
 
       if (input.evaluators !== undefined) {
