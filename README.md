@@ -139,9 +139,27 @@ Cost is read from `evaluation_tasks.usage.costUsd`; tokens from `usage.total_tok
 - Initialize hooks: `bun run prepare`
 - Run checks: `bun run check`
 
+## Running with Docker
+
+The `Dockerfile` has one target per process (`migrate`, `server`, `worker`, `web`), and `compose.yaml` runs them with Postgres:
+
+```bash
+cp .env.docker.example .env   # set JWT_SECRET (openssl rand -base64 48)
+docker compose up --build
+```
+
+Web is on http://localhost:3001 and the API on http://localhost:3000. `migrate` runs once and must finish before `server` and `worker` start. The worker drains in-flight tasks for up to 30 seconds on shutdown.
+
+For a real deployment:
+
+- `API_URL` is baked into the web bundle at build time; rebuild the `web` image when it changes.
+- Serve web and API over HTTPS on the same site (for example `app.example.com` and `api.example.com`) and set `WEB_URL` to the web origin. Session cookies are `Secure` and `SameSite=Lax` in production, so they are not sent across different sites.
+- Run any number of `worker` replicas; tasks are claimed with row locks.
+- Use a managed Postgres in place of the bundled container by pointing `DATABASE_URL` at it.
+
 ## Continuous Integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and on pull requests. It lints, checks formatting, type-checks, applies migrations to a fresh Postgres, runs the API tests (including the database integration tests), and builds the apps.
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests. It lints, checks formatting, type-checks, applies migrations to a fresh Postgres, runs the API tests (including the database integration tests), and builds the apps. A second job builds the Docker images, starts the full stack with `docker compose`, and smoke-tests it (API health, signup, an authenticated request, the web app, and a running worker).
 
 To run the integration tests locally, point `DATABASE_URL` at a disposable database that has migrations applied, then run `bun test` in `packages/api`. Without `DATABASE_URL` those tests are skipped.
 

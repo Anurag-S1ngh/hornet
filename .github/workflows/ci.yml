@@ -73,3 +73,43 @@ jobs:
         run: bunx turbo run build
         env:
           NODE_ENV: production
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      JWT_SECRET: ci-only-docker-secret-not-used-anywhere-else
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and start the stack
+        run: docker compose up -d --build
+
+      - name: Smoke test the running stack
+        run: |
+          set -euo pipefail
+          api=http://localhost:3000/trpc
+          json=(-H 'content-type: application/json' -H 'origin: http://localhost:3001')
+
+          for i in $(seq 1 60); do
+            curl -fsS "$api/healthCheck" >/dev/null 2>&1 && break
+            [ "$i" = 60 ] && { echo "API never became healthy"; exit 1; }
+            sleep 2
+          done
+
+          # signup proves migrations ran; the follow-up calls prove cookies and auth work
+          curl -fsS -c jar "${json[@]}" -d '{"name":"Smoke Test","email":"smoke@example.com","password":"smoke-test-password"}' "$api/auth.signup" >/dev/null
+          curl -fsS -b jar "${json[@]}" -d '{"name":"Smoke workspace"}' "$api/workspaces.create" >/dev/null
+          curl -fsS -b jar "$api/workspaces.list" | grep -q 'Smoke workspace'
+
+          curl -fsS -o /dev/null http://localhost:3001/login
+          test "$(docker compose ps --status running --format '{{.Service}}' | sort | tr '\n' ' ')" = "postgres server web worker "
+          echo "stack is up: api, web, worker, postgres"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
