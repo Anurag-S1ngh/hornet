@@ -1,51 +1,64 @@
-# hornet
+# Hornet
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines Next.js, Express, TRPC, and more.
+Hornet measures whether a change to an AI agent made it better or worse. Register your agent as an HTTP endpoint, run it against a versioned dataset of test cases, score every output with evaluators, and compare runs case by case to catch regressions before they ship.
 
-## Features
+- **Datasets** are immutable versions of test cases (`input`, optional `expected`), so every run is reproducible.
+- **Agents** are versioned HTTP endpoints. Hornet POSTs each test case and records the output, timing, and usage.
+- **Evaluators** score outputs: exact match, contains, keywords, JSON Schema, LLM judge, or your own HTTP scorer.
+- **Experiments** pin one dataset version, one agent version, and a set of evaluators. A background worker runs them with retries, timeouts, and concurrency limits.
+- **Comparison** pairs test cases across two runs and gives an `improved`, `regressed`, or `inconclusive` verdict.
+- **CI**: project API keys and `ci/hornet-eval.mjs` fail a pull request when the agent regresses.
+- **Teams**: workspaces with owner, admin, and member roles.
 
-- **TypeScript** - For type safety and improved developer experience
-- **Next.js** - Full-stack React framework
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Express** - Fast, unopinionated web framework
-- **tRPC** - End-to-end type-safe APIs
-- **Bun** - Runtime environment
-- **Drizzle** - TypeScript-first ORM
-- **PostgreSQL** - Database engine
-- **Husky** - Git hooks for code quality
-- **Oxlint** - Oxlint + Oxfmt (linting & formatting)
-- **Turborepo** - Optimized monorepo build system
+## Quick start
 
-## Getting Started
-
-First, install the dependencies:
+Requires [Bun](https://bun.sh) 1.4+ and PostgreSQL. To run everything in containers instead, see [Running with Docker](#running-with-docker).
 
 ```bash
 bun install
 ```
 
-## Database Setup
-
-This project uses PostgreSQL with Drizzle ORM.
-
-1. Make sure you have a PostgreSQL database set up.
-2. Update your `apps/server/.env` file with your PostgreSQL connection details.
-
-3. Apply the schema to your database:
+Create `apps/server/.env`:
 
 ```bash
-bun run db:push
+DATABASE_URL=postgres://localhost:5432/hornet
+JWT_SECRET=<at least 32 random characters>   # openssl rand -base64 48
+CORS_ORIGIN=http://localhost:3001
+ALLOW_PRIVATE_AGENT_HOSTS=true               # dev only: lets agents run on localhost
 ```
 
-Then, run the development server:
+and `apps/web/.env`:
 
 ```bash
-bun run dev
+NEXT_PUBLIC_SERVER_URL=http://localhost:3000
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
+Apply migrations (use `db:migrate`, not `db:push`: migrations also seed the evaluator kinds), then start the apps and the worker:
+
+```bash
+bun run db:migrate
+bun run dev          # web on http://localhost:3001, API on http://localhost:3000
+bun run dev:worker   # in a second terminal; runs experiments
+```
+
+Sign up, create a workspace and project, add a dataset version, an agent version, and an evaluator, then create and start an experiment.
+
+### Agent contract
+
+Hornet sends each test case as `POST <endpoint>` with JSON `{ taskId, input, expected }` and an `idempotency-key` header that is stable across retries. Reply with `200` and `{ "output": <anything>, "usage"?: { "total_tokens"?: number, "costUsd"?: number } }`. 5xx responses, timeouts, and network errors are retried with backoff up to the experiment's `maxRetries`; 4xx responses, redirects, non-JSON bodies, and responses over 5 MB fail the task immediately.
+
+## Running evaluations from CI
+
+Create a key on the project's **API keys** tab. A key acts only on its own project: it can push agent and dataset versions, run, cancel, and read experiments, and compare runs. It cannot delete anything, manage members or keys, or see workspaces. Send it as `Authorization: Bearer hrnt_...`.
+
+`ci/hornet-eval.mjs` is a dependency-free script (Node 18+ or Bun) for pull requests. Given a completed baseline experiment, it creates a new agent version from a config file, runs an identical experiment against it, waits, compares, prints a summary (also to the GitHub job summary), and exits `1` on a regression:
+
+```bash
+HORNET_API_URL=https://api.example.com HORNET_API_KEY=hrnt_... \
+  node ci/hornet-eval.mjs --baseline <experiment-id> --agent-config agent.json
+```
+
+Exit codes are `0` for improved or inconclusive (`--fail-on-inconclusive` makes inconclusive fail), `1` for regressed, and `2` for usage or run errors. `--help` lists all options. `ci/github-workflow.example.yml` shows a complete workflow.
 
 ## UI Customization
 
@@ -170,7 +183,8 @@ To run the integration tests locally, point `DATABASE_URL` at a disposable datab
 hornet/
 ├── apps/
 │   ├── web/         # Frontend application (Next.js)
-│   └── server/      # Backend API (Express, TRPC)
+│   └── server/      # API (Express, tRPC) and evaluation worker
+├── ci/              # CI script and example workflow
 ├── packages/
 │   ├── ui/          # Shared shadcn/ui components and styles
 │   ├── api/         # API layer / business logic
@@ -185,7 +199,7 @@ hornet/
 - `bun run dev:server`: Start only the server
 - `bun run dev:worker`: Start the evaluation worker
 - `bun run check-types`: Check TypeScript types across all apps
-- `bun run db:push`: Push schema changes to database
+- `bun run db:push`: Push schema changes without migrations (prototyping only; skips seed data)
 - `bun run db:generate`: Generate database client/types
 - `bun run db:migrate`: Run database migrations
 - `bun run db:studio`: Open database studio UI

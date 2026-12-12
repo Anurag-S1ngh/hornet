@@ -1,0 +1,31 @@
+# Copy to .github/workflows/hornet.yml in your agent's repository, along with hornet-eval.mjs.
+# Repository settings: add secret HORNET_API_KEY and variables HORNET_API_URL and
+# HORNET_BASELINE_EXPERIMENT (a completed experiment in the key's project).
+name: Agent evaluation
+
+on:
+  pull_request:
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      # Deploy the PR's agent to a reachable preview URL first, then describe it here.
+      - name: Write the candidate agent config
+        run: |
+          cat > agent.json <<EOF
+          { "endpoint": "https://agent-pr-${{ github.event.number }}.example.com/run" }
+          EOF
+
+      - name: Evaluate against the baseline
+        env:
+          HORNET_API_URL: ${{ vars.HORNET_API_URL }}
+          HORNET_API_KEY: ${{ secrets.HORNET_API_KEY }}
+        run: >
+          node hornet-eval.mjs
+          --baseline "${{ vars.HORNET_BASELINE_EXPERIMENT }}"
+          --agent-config agent.json
+          --timeout 30
