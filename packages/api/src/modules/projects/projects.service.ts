@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { projectsTable } from "@hornet/db/schema";
+import { experimentsTable, projectsTable } from "@hornet/db/schema";
 import { isUniqueViolation } from "../../lib/db-errors";
 import { requireWorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
@@ -129,7 +129,12 @@ export async function deleteProject(ctx: Context, userId: string, projectId: str
   const project = await findProject(ctx, projectId);
   await requireWorkspaceRole(ctx, userId, project.workspaceId, ["owner", "admin"]);
 
-  await ctx.db.delete(projectsTable).where(eq(projectsTable.id, projectId));
+  // Experiments pin dataset, agent, and evaluator versions with RESTRICT so those can't be
+  // deleted from under a run. Removing the runs first lets the project's cascade go through.
+  await ctx.db.transaction(async (tx) => {
+    await tx.delete(experimentsTable).where(eq(experimentsTable.projectId, projectId));
+    await tx.delete(projectsTable).where(eq(projectsTable.id, projectId));
+  });
 
   return { success: true as const };
 }

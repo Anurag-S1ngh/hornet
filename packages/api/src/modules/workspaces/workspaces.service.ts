@@ -1,6 +1,11 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { workspaceMembersTable, workspacesTable } from "@hornet/db/schema";
+import {
+  experimentsTable,
+  projectsTable,
+  workspaceMembersTable,
+  workspacesTable,
+} from "@hornet/db/schema";
 import { requireWorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
 import type { CreateWorkspaceInput, UpdateWorkspaceInput } from "./workspaces.schema";
@@ -104,7 +109,21 @@ export async function updateWorkspace(ctx: Context, userId: string, input: Updat
 export async function deleteWorkspace(ctx: Context, userId: string, workspaceId: string) {
   await requireWorkspaceRole(ctx, userId, workspaceId, ["owner"]);
 
-  await ctx.db.delete(workspacesTable).where(eq(workspacesTable.id, workspaceId));
+  // see deleteProject: runs must go before the versions they pin
+  await ctx.db.transaction(async (tx) => {
+    await tx
+      .delete(experimentsTable)
+      .where(
+        inArray(
+          experimentsTable.projectId,
+          tx
+            .select({ id: projectsTable.id })
+            .from(projectsTable)
+            .where(eq(projectsTable.workspaceId, workspaceId)),
+        ),
+      );
+    await tx.delete(workspacesTable).where(eq(workspacesTable.id, workspaceId));
+  });
 
   return { success: true as const };
 }
