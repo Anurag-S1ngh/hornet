@@ -2,7 +2,7 @@
 
 import { Button } from "@hornet/ui/components/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FlaskConical, Pencil, RotateCcw, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, FlaskConical, Pencil, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
 import { TaskResults } from "@/components/task-results";
 import { EmptyState, ListSkeleton, QueryError } from "@/components/ui-states";
+import { formatDateTime, formatDuration } from "@/lib/format";
 import { useTRPC } from "@/utils/trpc";
 
 const PARTIAL = "surface-panel p-4 sm:p-5";
@@ -212,15 +213,8 @@ export default function ExperimentDetailPage() {
   return (
     <section className="space-y-10">
       <div>
-        <Link
-          href={`/p/${projectId}/experiments` as Route}
-          className="label-caps inline-flex items-center gap-2 text-muted-foreground transition-opacity hover:opacity-60"
-        >
-          <ArrowLeft className="size-3" aria-hidden />
-          All experiments
-        </Link>
         {editing ? (
-          <div className="mt-4">
+          <div>
             <ExperimentSettingsForm
               initial={data}
               isDraft={data.status === "draft"}
@@ -230,32 +224,39 @@ export default function ExperimentDetailPage() {
             />
           </div>
         ) : (
-          <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
+          <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
               <div className="flex min-w-0 flex-wrap items-center gap-3">
-                <h2 className="min-w-0 break-words font-display text-3xl font-semibold tracking-[-0.04em]">
+                <h2 className="min-w-0 break-words font-display text-3xl font-normal tracking-[-0.045em]">
                   {data.name}
                 </h2>
                 <StatusBadge status={data.status} />
               </div>
-              <p className="mt-2 font-mono text-xs text-muted-foreground">
-                {data.agentVersion
-                  ? `agent ${data.agentVersion.agentName} v${data.agentVersion.version}`
-                  : "agent —"}
-                {data.datasetVersion
-                  ? ` · dataset v${data.datasetVersion.version}`
-                  : " · dataset —"}
+              <p className="mt-2 text-sm text-muted-foreground">
+                <span className="text-foreground/90">
+                  {data.agentVersion
+                    ? `${data.agentVersion.agentName} v${data.agentVersion.version}`
+                    : "Agent deleted"}
+                </span>
+                {" on "}
+                <span className="text-foreground/90">
+                  {data.datasetVersion
+                    ? `${data.datasetVersion.datasetName} v${data.datasetVersion.version}`
+                    : "a deleted dataset"}
+                </span>
               </p>
-              <p className="mt-1 font-mono text-xs text-muted-foreground">
-                created {new Date(data.createdAt).toLocaleString()}
-                {data.startedAt ? ` · started ${new Date(data.startedAt).toLocaleString()}` : ""}
-                {data.completedAt
-                  ? ` · finished ${new Date(data.completedAt).toLocaleString()}`
-                  : ""}
+              <p className="mt-1 text-xs text-muted-foreground">
+                Created {formatDateTime(data.createdAt)}
+                {data.startedAt && data.completedAt
+                  ? ` · ran for ${formatDuration(Date.parse(data.completedAt) - Date.parse(data.startedAt))}`
+                  : data.startedAt
+                    ? ` · started ${formatDateTime(data.startedAt)}`
+                    : ""}
               </p>
-              <p className="mt-2 font-mono text-xs text-muted-foreground">
-                concurrency {data.concurrencyLimit} · timeout {data.timeoutMs}ms · retries{" "}
-                {data.maxRetries}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {data.concurrencyLimit} case{data.concurrencyLimit === 1 ? "" : "s"} at a time ·{" "}
+                {Math.round(data.timeoutMs / 1000)} s timeout per case · {data.maxRetries}{" "}
+                {data.maxRetries === 1 ? "retry" : "retries"}
               </p>
             </div>
 
@@ -263,13 +264,13 @@ export default function ExperimentDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {data.status === "draft" ? (
                   <Button onClick={handleStart} disabled={start.isPending}>
-                    {start.isPending ? "Starting..." : "Start"}
+                    {start.isPending ? "Starting…" : "Start"}
                   </Button>
                 ) : null}
                 {live ? (
                   <Button variant="outline" onClick={handleCancel} disabled={cancel.isPending}>
                     <Square data-icon="inline-start" />
-                    {cancel.isPending ? "Cancelling..." : "Cancel"}
+                    {cancel.isPending ? "Cancelling…" : "Cancel"}
                   </Button>
                 ) : null}
                 {["failed", "completed", "cancelled", "running"].includes(data.status) &&
@@ -279,6 +280,16 @@ export default function ExperimentDetailPage() {
                     Retry failed
                   </Button>
                 ) : null}
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <Link href={`/p/${projectId}/experiments?from=${experimentId}` as Route} />
+                  }
+                >
+                  <Copy data-icon="inline-start" aria-hidden="true" />
+                  Re-run…
+                </Button>
                 <Button variant="outline" onClick={() => setEditing(true)}>
                   <Pencil data-icon="inline-start" aria-hidden="true" />
                   Edit
@@ -290,7 +301,7 @@ export default function ExperimentDetailPage() {
                       onClick={handleDelete}
                       disabled={remove.isPending}
                     >
-                      {remove.isPending ? "Deleting..." : "Confirm delete"}
+                      {remove.isPending ? "Deleting…" : "Confirm delete"}
                     </Button>
                     <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
                       Cancel
@@ -442,7 +453,7 @@ export default function ExperimentDetailPage() {
         )}
       </div>
 
-      <TaskResults experimentId={experimentId} live={live} />
+      <TaskResults experimentId={experimentId} live={live} evaluators={data.evaluators} />
     </section>
   );
 }

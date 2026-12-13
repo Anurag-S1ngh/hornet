@@ -77,6 +77,7 @@ export const experimentDetailOutput = experimentOutput.extend({
     .object({
       id: z.uuid(),
       version: z.number().int(),
+      agentId: z.uuid(),
       agentName: z.string(),
     })
     .nullable(),
@@ -84,6 +85,8 @@ export const experimentDetailOutput = experimentOutput.extend({
     .object({
       id: z.uuid(),
       version: z.number().int(),
+      datasetId: z.uuid(),
+      datasetName: z.string(),
     })
     .nullable(),
 });
@@ -103,8 +106,19 @@ export const searchExperimentsInput = z.object({
   cursor: z.string().max(200).nullish(),
 });
 
+/** What the list shows per run without opening it. */
+export const experimentSummaryOutput = z.object({
+  agentName: z.string(),
+  agentVersion: z.number().int(),
+  datasetName: z.string(),
+  datasetVersion: z.number().int(),
+  tasksTotal: z.number().int(),
+  tasksDone: z.number().int(),
+  passRate: z.number().nullable(),
+});
+
 export const experimentPageOutput = z.object({
-  items: z.array(experimentOutput),
+  items: z.array(experimentOutput.extend({ summary: experimentSummaryOutput.nullable() })),
   nextCursor: z.string().nullable(),
   total: z.number().int(),
 });

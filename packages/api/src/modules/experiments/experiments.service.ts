@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, ilike, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, lt, or, sql, type SQL } from "drizzle-orm";
 import {
   agentsTable,
   agentVersionsTable,
@@ -258,6 +258,80 @@ function decodeCursor(cursor: string) {
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+function rowsOf(result: unknown): Record<string, unknown>[] {
+  const value = Array.isArray(result) ? result[0] : result;
+  return (value as { rows?: Record<string, unknown>[] } | undefined)?.rows ?? [];
+}
+
+/**
+ * Agent/dataset labels, progress and task pass rate for a page of experiments, in one query.
+ * Pass rate means the same as on the experiment page: tasks whose every scored check passed, over
+ * tasks the agent completed.
+ */
+async function summarizeExperiments(ctx: Context, ids: string[]) {
+  const summaries = new Map<
+    string,
+    {
+      agentName: string;
+      agentVersion: number;
+      datasetName: string;
+      datasetVersion: number;
+      tasksTotal: number;
+      tasksDone: number;
+      passRate: number | null;
+    }
+  >();
+  if (ids.length === 0) return summaries;
+  const idList = sql.join(
+    ids.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const rows = rowsOf(
+    await ctx.db.execute(sql`
+      with per_task as (
+        select t.experiment_id, t.status,
+               count(r.id) filter (where r.status = 'succeeded') as scored,
+               bool_and(r.passed) filter (where r.status = 'succeeded') as all_passed
+        from evaluation_tasks t
+        left join evaluator_results r on r.task_id = t.id
+        where t.experiment_id in (${idList})
+        group by t.experiment_id, t.id, t.status
+      ),
+      stats as (
+        select experiment_id,
+               count(*)::int as total,
+               count(*) filter (where status in ('succeeded', 'failed', 'cancelled', 'skipped'))::int as done,
+               count(*) filter (where status = 'succeeded')::int as evaluated,
+               count(*) filter (where scored > 0 and all_passed)::int as passed
+        from per_task group by experiment_id
+      )
+      select e.id, a.name as agent_name, av.version as agent_version,
+             d.name as dataset_name, dv.version as dataset_version,
+             coalesce(s.total, 0) as total, coalesce(s.done, 0) as done, s.evaluated, s.passed
+      from experiments e
+      join agent_versions av on av.id = e.agent_version_id
+      join agents a on a.id = av.agent_id
+      join dataset_versions dv on dv.id = e.dataset_version_id
+      join datasets d on d.id = dv.dataset_id
+      left join stats s on s.experiment_id = e.id
+      where e.id in (${idList})
+    `),
+  );
+  for (const row of rows) {
+    const evaluated = Number(row.evaluated ?? 0);
+    summaries.set(String(row.id), {
+      agentName: String(row.agent_name),
+      agentVersion: Number(row.agent_version),
+      datasetName: String(row.dataset_name),
+      datasetVersion: Number(row.dataset_version),
+      tasksTotal: Number(row.total),
+      tasksDone: Number(row.done),
+      passRate: evaluated > 0 ? Number(row.passed ?? 0) / evaluated : null,
+    });
+  }
+  return summaries;
+}
+
 export async function searchExperiments(
   ctx: Context,
   userId: string,
@@ -295,8 +369,15 @@ export async function searchExperiments(
 
   const items = rows.slice(0, input.limit);
   const last = items.at(-1);
+  const summaries = await summarizeExperiments(
+    ctx,
+    items.map((item) => item.id),
+  );
   return {
-    items: items.map(toExperimentOutput),
+    items: items.map((item) => ({
+      ...toExperimentOutput(item),
+      summary: summaries.get(item.id) ?? null,
+    })),
     nextCursor: rows.length > input.limit && last ? encodeCursor(last) : null,
     total: counted?.total ?? 0,
   };
@@ -311,13 +392,17 @@ export async function getExperiment(ctx: Context, userId: string, experimentId: 
   const [versions] = await ctx.db
     .select({
       agentVersion: agentVersionsTable.version,
+      agentId: agentsTable.id,
       agentName: agentsTable.name,
       datasetVersion: datasetVersionsTable.version,
+      datasetId: datasetsTable.id,
+      datasetName: datasetsTable.name,
     })
     .from(experimentsTable)
     .innerJoin(agentVersionsTable, eq(agentVersionsTable.id, experimentsTable.agentVersionId))
     .innerJoin(agentsTable, eq(agentsTable.id, agentVersionsTable.agentId))
     .innerJoin(datasetVersionsTable, eq(datasetVersionsTable.id, experimentsTable.datasetVersionId))
+    .innerJoin(datasetsTable, eq(datasetsTable.id, datasetVersionsTable.datasetId))
     .where(eq(experimentsTable.id, experimentId))
     .limit(1);
 
@@ -328,11 +413,17 @@ export async function getExperiment(ctx: Context, userId: string, experimentId: 
       ? {
           id: experiment.agentVersionId,
           version: versions.agentVersion,
+          agentId: versions.agentId,
           agentName: versions.agentName,
         }
       : null,
     datasetVersion: versions
-      ? { id: experiment.datasetVersionId, version: versions.datasetVersion }
+      ? {
+          id: experiment.datasetVersionId,
+          version: versions.datasetVersion,
+          datasetId: versions.datasetId,
+          datasetName: versions.datasetName,
+        }
       : null,
   };
 }

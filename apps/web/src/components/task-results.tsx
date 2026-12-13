@@ -2,18 +2,19 @@
 
 import { Button } from "@hornet/ui/components/button";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Minus, X } from "lucide-react";
 import { useState } from "react";
 
 import { StatusBadge } from "@/components/status-badge";
 import { QueryError } from "@/components/ui-states";
+import { describeError, diffExpected, inline, taskOutcome, usageStats } from "@/lib/task-display";
 import { useTRPC } from "@/utils/trpc";
 
 const PAGE_SIZE = 20;
 
 const FILTERS = [
   { id: "all", label: "All" },
-  { id: "failed-tasks", label: "Failed tasks" },
+  { id: "failed-tasks", label: "Agent errors" },
   { id: "failed-checks", label: "Failed checks" },
 ] as const;
 
@@ -26,49 +27,111 @@ function filterInput(filter: FilterId) {
 }
 
 const EMPTY_COPY: Record<FilterId, string> = {
-  all: "No task results yet. Start the experiment to generate scored cases.",
-  "failed-tasks": "No failed tasks. Every agent call returned a usable response.",
-  "failed-checks": "No failed checks. Every scored task passed its evaluators.",
+  all: "No results yet. Start the experiment to run and score every case.",
+  "failed-tasks": "No agent errors. Every call returned a usable response.",
+  "failed-checks": "No failed checks. Every scored case passed.",
 };
 
-/** Errors are stored as JSON. Pull out a readable line, falling back to the raw value. */
-export function errorSummary(error: unknown): string | null {
-  if (error === null || error === undefined) return null;
-  if (typeof error === "string") return error;
-  if (typeof error === "object") {
-    const { kind, message, status } = error as {
-      kind?: unknown;
-      message?: unknown;
-      status?: unknown;
-    };
-    const parts = [
-      typeof kind === "string" ? kind.replaceAll("_", " ") : null,
-      typeof status === "number" ? `HTTP ${status}` : null,
-    ].filter(Boolean);
-    const text = typeof message === "string" && message ? message : JSON.stringify(error);
-    return parts.length ? `${parts.join(" · ")}: ${text}` : text;
-  }
-  return String(error);
-}
+export type ExperimentEvaluator = {
+  evaluatorVersionId: string;
+  evaluatorName: string;
+  evaluatorVersion: number;
+  threshold: number;
+};
 
-export function formatDuration(startedAt: string | null, finishedAt: string | null) {
+function taskDuration(startedAt: string | null, finishedAt: string | null) {
   if (!startedAt || !finishedAt) return null;
   const ms = new Date(finishedAt).getTime() - new Date(startedAt).getTime();
   if (!Number.isFinite(ms) || ms < 0) return null;
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
 }
 
-function JsonBlock({ label, value }: { label: string; value: unknown }) {
+function Block({ label, value }: { label: string; value: unknown }) {
   return (
     <div className="min-w-0">
       <p className="label-caps">{label}</p>
-      <pre className="mt-1.5 max-h-64 overflow-auto rounded-md border border-foreground/10 bg-background p-2.5 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
+      <pre className="mt-1.5 max-h-64 overflow-auto rounded-md border border-border bg-background p-2.5 font-mono text-xs leading-5 break-all whitespace-pre-wrap">
         {value === null || value === undefined
           ? "—"
           : typeof value === "string"
             ? value
             : JSON.stringify(value, null, 2)}
       </pre>
+    </div>
+  );
+}
+
+function ExpectedVsOutput({ expected, output }: { expected: unknown; output: unknown }) {
+  const diff = diffExpected(expected, output);
+  if (!diff) return <Block label="Agent output" value={output} />;
+  if (diff.kind === "whole") {
+    return (
+      <div className="min-w-0 space-y-3">
+        <p className={`text-xs ${diff.match ? "text-emerald-400" : "text-red-400"}`}>
+          {diff.match ? "Output matches expected exactly." : "Output differs from expected."}
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          <Block label="Expected" value={expected} />
+          <Block label="Agent output" value={output} />
+        </div>
+      </div>
+    );
+  }
+  const mismatches = diff.fields.filter((field) => !field.match).length;
+  return (
+    <div className="min-w-0">
+      <p className="label-caps">
+        Expected vs output{" "}
+        <span className="ml-1 tracking-normal normal-case">
+          ·{" "}
+          {mismatches === 0 ? "all fields match" : `${mismatches} of ${diff.fields.length} differ`}
+        </span>
+      </p>
+      <div className="mt-1.5 overflow-x-auto rounded-md border border-border">
+        <table className="w-full text-left font-mono text-xs">
+          <thead className="bg-muted/50 font-sans text-muted-foreground">
+            <tr>
+              <th scope="col" className="w-8 px-2 py-1.5">
+                <span className="sr-only">Match</span>
+              </th>
+              <th scope="col" className="px-2 py-1.5 font-medium">
+                Field
+              </th>
+              <th scope="col" className="px-2 py-1.5 font-medium">
+                Expected
+              </th>
+              <th scope="col" className="px-2 py-1.5 font-medium">
+                Got
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {diff.fields.map((field) => (
+              <tr key={field.key} className={field.match ? undefined : "bg-red-500/[0.06]"}>
+                <td className="px-2 py-1.5">
+                  {field.match ? (
+                    <Check className="size-3.5 text-emerald-400" aria-label="matches" />
+                  ) : (
+                    <X className="size-3.5 text-red-400" aria-label="differs" />
+                  )}
+                </td>
+                <td className="px-2 py-1.5 text-muted-foreground">{field.key}</td>
+                <td className="px-2 py-1.5 break-all">{inline(field.expected)}</td>
+                <td
+                  className={`px-2 py-1.5 break-all ${field.match ? "" : "text-red-300"} ${field.missing ? "italic" : ""}`}
+                >
+                  {inline(field.actual)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {diff.extra.length > 0 ? (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Output also has {diff.extra.join(", ")} (not compared).
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -82,7 +145,7 @@ function TaskDetail({ taskId }: { taskId: string }) {
       <div
         className="h-24 animate-pulse rounded-md bg-muted"
         aria-busy="true"
-        aria-label="Loading task details"
+        aria-label="Loading case details"
       />
     );
   }
@@ -90,8 +153,8 @@ function TaskDetail({ taskId }: { taskId: string }) {
   if (detail.isError || !detail.data) {
     return (
       <QueryError
-        title="We couldn’t load this task"
-        error={detail.error ?? { message: "Task not found" }}
+        title="We couldn’t load this case"
+        error={detail.error ?? { message: "Case not found" }}
         onRetry={() => void detail.refetch()}
         pending={detail.isRefetching}
       />
@@ -99,21 +162,59 @@ function TaskDetail({ taskId }: { taskId: string }) {
   }
 
   const data = detail.data;
+  const usage = usageStats(data.usage);
+  const hasOutput = data.output !== null && data.output !== undefined;
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <JsonBlock label="Input" value={data.input} />
-      <JsonBlock label="Expected" value={data.expected} />
-      <JsonBlock label="Agent output" value={data.output} />
-      {data.usage ? <JsonBlock label="Usage" value={data.usage} /> : null}
-      {data.error ? <JsonBlock label="Error" value={data.error} /> : null}
+    <div className="space-y-4">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Block label="Input" value={data.input} />
+        {hasOutput ? (
+          <ExpectedVsOutput expected={data.expected} output={data.output} />
+        ) : (
+          <Block label="Expected" value={data.expected} />
+        )}
+      </div>
+      {hasOutput && data.expected !== null && data.expected !== undefined ? (
+        <details className="group">
+          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+            Full agent output
+          </summary>
+          <div className="mt-2">
+            <Block label="Agent output" value={data.output} />
+          </div>
+        </details>
+      ) : null}
+      {usage ? (
+        <div>
+          <p className="label-caps">Usage</p>
+          <dl className="mt-1.5 flex flex-wrap gap-x-6 gap-y-2">
+            {usage.map((stat) => (
+              <div key={stat.label}>
+                <dt className="text-xs text-muted-foreground">{stat.label}</dt>
+                <dd className="font-mono text-sm tabular-nums">{stat.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+      {data.error ? <Block label="Raw error" value={data.error} /> : null}
     </div>
   );
 }
 
-export function TaskResults({ experimentId, live }: { experimentId: string; live: boolean }) {
+export function TaskResults({
+  experimentId,
+  live,
+  evaluators = [],
+}: {
+  experimentId: string;
+  live: boolean;
+  evaluators?: ExperimentEvaluator[];
+}) {
   const trpc = useTRPC();
   const [filter, setFilter] = useState<FilterId>("all");
   const [openTask, setOpenTask] = useState<string | null>(null);
+  const byVersion = new Map(evaluators.map((e) => [e.evaluatorVersionId, e]));
 
   const results = useInfiniteQuery(
     trpc.experiments.results.infiniteQueryOptions(
@@ -135,7 +236,7 @@ export function TaskResults({ experimentId, live }: { experimentId: string; live
           <div
             role="group"
             aria-label="Filter results"
-            className="inline-flex rounded-md border border-foreground/10 p-0.5"
+            className="inline-flex rounded-md bg-foreground/[0.05] p-1 dark:bg-white/[0.06]"
           >
             {FILTERS.map((option) => (
               <button
@@ -146,9 +247,9 @@ export function TaskResults({ experimentId, live }: { experimentId: string; live
                   setFilter(option.id);
                   setOpenTask(null);
                 }}
-                className={`min-h-9 rounded-[5px] px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`min-h-9 rounded-sm px-3.5 text-xs font-medium transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                   filter === option.id
-                    ? "bg-foreground text-background"
+                    ? "bg-background text-foreground ring-1 ring-foreground/10 dark:bg-white/[0.12]"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -168,7 +269,7 @@ export function TaskResults({ experimentId, live }: { experimentId: string; live
         />
       ) : results.isError ? (
         <QueryError
-          title="We couldn’t load task results"
+          title="We couldn’t load the results"
           error={results.error}
           onRetry={() => void results.refetch()}
           pending={results.isRefetching}
@@ -176,25 +277,26 @@ export function TaskResults({ experimentId, live }: { experimentId: string; live
       ) : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">{EMPTY_COPY[filter]}</p>
       ) : (
-        <ul className="mt-4 divide-y divide-foreground/10 border-y border-foreground/10">
+        <ul
+          aria-label="Case results"
+          className="mt-4 divide-y divide-border border-y border-border"
+        >
           {rows.map((task) => {
             const open = openTask === task.id;
-            const error = errorSummary(task.error);
-            const duration = formatDuration(task.startedAt, task.finishedAt);
+            const outcome = taskOutcome(task);
+            const error = task.status === "failed" ? describeError(task.error) : null;
+            const duration = taskDuration(task.startedAt, task.finishedAt);
             return (
               <li key={task.id} className="px-2 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-3">
-                    <span className="break-all font-mono text-xs">{task.externalId}</span>
-                    <StatusBadge status={task.status} />
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {task.passed === null ? "unscored" : task.passed ? "passed" : "failed"}
-                    </span>
+                    <span className="font-mono text-sm break-all">{task.externalId}</span>
+                    <StatusBadge status={outcome.tone} label={outcome.label} />
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-xs text-muted-foreground">
-                      attempts {task.attemptCount}
-                      {duration ? ` · ${duration}` : ""}
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {duration ?? ""}
+                      {task.attemptCount > 1 ? ` · ${task.attemptCount} attempts` : ""}
                     </span>
                     <Button
                       variant="ghost"
@@ -208,34 +310,70 @@ export function TaskResults({ experimentId, live }: { experimentId: string; live
                       ) : (
                         <ChevronDown data-icon="inline-start" />
                       )}
-                      Details
+                      {open ? "Hide" : "Details"}
                     </Button>
                   </div>
                 </div>
 
                 {error ? (
-                  <p className="mt-2 break-words font-mono text-xs leading-5 text-destructive">
-                    {error}
-                  </p>
+                  <div className="mt-2 rounded-md border border-red-500/20 bg-red-500/[0.06] px-3 py-2 text-sm">
+                    <p className="text-red-300">{error.title}</p>
+                    {error.detail ? (
+                      <p className="mt-0.5 font-mono text-xs break-words text-muted-foreground">
+                        {error.detail}
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
 
                 {task.results.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {task.results.map((result) => (
-                      <details
-                        key={result.evaluatorVersionId}
-                        className="group max-w-full rounded-md border border-foreground/10 bg-background px-2.5 py-1.5 font-mono text-xs open:min-w-64"
-                      >
-                        <summary className="cursor-pointer list-none rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                          {result.kind}: {result.score === null ? "—" : result.score.toFixed(2)}
-                          <span className="ml-2 text-muted-foreground">· {result.status}</span>
-                        </summary>
-                        <p className="mt-2 max-w-md whitespace-normal break-words border-t border-foreground/10 pt-2 font-sans leading-5 text-muted-foreground">
-                          {result.reason ?? "No evaluator notes for this result."}
-                        </p>
-                      </details>
-                    ))}
-                  </div>
+                  <ul className="mt-2.5 space-y-1.5">
+                    {task.results.map((result) => {
+                      const evaluator = byVersion.get(result.evaluatorVersionId);
+                      const name = evaluator
+                        ? `${evaluator.evaluatorName} v${evaluator.evaluatorVersion}`
+                        : result.kind.replaceAll("_", " ");
+                      const failed = result.passed === false || result.status === "failed";
+                      return (
+                        <li
+                          key={result.evaluatorVersionId}
+                          className="flex items-start gap-2 text-sm"
+                        >
+                          {result.status !== "succeeded" ? (
+                            <Minus
+                              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                              aria-label={result.status}
+                            />
+                          ) : result.passed ? (
+                            <Check
+                              className="mt-0.5 size-4 shrink-0 text-emerald-400"
+                              aria-label="passed"
+                            />
+                          ) : (
+                            <X
+                              className="mt-0.5 size-4 shrink-0 text-red-400"
+                              aria-label="failed"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <span className="font-medium">{name}</span>
+                            <span className="ml-2 font-mono text-xs text-muted-foreground tabular-nums">
+                              {result.score === null ? "no score" : result.score.toFixed(2)}
+                              {evaluator ? ` / pass ≥ ${evaluator.threshold}` : ""}
+                              {result.status !== "succeeded" ? ` · check ${result.status}` : ""}
+                            </span>
+                            {result.reason && (failed || open) ? (
+                              <p
+                                className={`mt-0.5 text-xs leading-5 break-words ${failed ? "text-foreground/80" : "text-muted-foreground"}`}
+                              >
+                                {result.reason}
+                              </p>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 ) : null}
 
                 {open ? (
@@ -256,7 +394,7 @@ export function TaskResults({ experimentId, live }: { experimentId: string; live
             onClick={() => results.fetchNextPage()}
             disabled={results.isFetchingNextPage}
           >
-            {results.isFetchingNextPage ? "Loading..." : "Load more"}
+            {results.isFetchingNextPage ? "Loading…" : "Load more"}
           </Button>
         </div>
       ) : null}

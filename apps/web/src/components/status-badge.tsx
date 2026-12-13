@@ -16,10 +16,11 @@ const tones: Record<string, string> = {
   unchanged: "border-foreground/10 bg-muted text-muted-foreground",
 };
 
-export function StatusBadge({ status }: { status: string }) {
+/** `status` picks the colour; `label` overrides the text when the raw status would read wrong. */
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[0.625rem] leading-none tracking-[0.08em] uppercase ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-sm border px-2.5 py-1 text-[0.75rem] leading-none font-medium ${
         tones[status] ?? "border-foreground/10 bg-muted text-muted-foreground"
       }`}
     >
@@ -27,7 +28,7 @@ export function StatusBadge({ status }: { status: string }) {
         className={`size-1.5 rounded-full bg-current ${status === "running" || status === "evaluating" ? "animate-pulse" : ""}`}
         aria-hidden="true"
       />
-      {status.replaceAll("_", " ")}
+      {label ?? status.replaceAll("_", " ")}
     </span>
   );
 }

@@ -10,16 +10,18 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ArrowUpRight, FlaskConical, Plus, Search, X } from "lucide-react";
+import { ArrowUpRight, FlaskConical, Play, Plus, Search, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
+import { formatDateTime, formatDuration, percent } from "@/lib/format";
 import { useTRPC } from "@/utils/trpc";
 
 type EvaluatorVersion = {
@@ -40,6 +42,15 @@ function boundedInteger(raw: string, fallback: number, min: number, max: number)
 }
 
 export default function ExperimentsPage() {
+  // useSearchParams (re-run prefill) needs a Suspense boundary in the App Router
+  return (
+    <Suspense fallback={<ListSkeleton label="Loading experiments" />}>
+      <Experiments />
+    </Suspense>
+  );
+}
+
+function Experiments() {
   const { project, canWrite } = useProject();
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -52,7 +63,10 @@ export default function ExperimentsPage() {
   const [agentVersionId, setAgentVersionId] = useState("");
   const [selected, setSelected] = useState<{ id: string; threshold: string }[]>([]);
   const [concurrency, setConcurrency] = useState("10");
-  const [timeoutMs, setTimeoutMs] = useState("30000");
+  const [timeoutSeconds, setTimeoutSeconds] = useState("30");
+  const [nameTouched, setNameTouched] = useState(false);
+  const [rerunOf, setRerunOf] = useState<string | null>(null);
+  const router = useRouter();
   const [maxRetries, setMaxRetries] = useState("2");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -93,6 +107,89 @@ export default function ExperimentsPage() {
   );
 
   const createExperiment = useMutation(trpc.experiments.create.mutationOptions());
+  const startExperiment = useMutation(trpc.experiments.start.mutationOptions());
+
+  // "Re-run" links here with ?from=<experiment id>: open the form pre-filled from that run
+  const searchParams = useSearchParams();
+  const fromId = searchParams.get("from");
+  const source = useQuery(
+    trpc.experiments.get.queryOptions({ id: fromId ?? "" }, { enabled: Boolean(fromId) }),
+  );
+  const prefilled = useRef(false);
+  useEffect(() => {
+    const run = source.data;
+    if (!run || prefilled.current) return;
+    prefilled.current = true;
+    setRerunOf(run.name);
+    setName(`${run.name} (re-run)`);
+    setNameTouched(true);
+    if (run.datasetVersion) {
+      setDatasetId(run.datasetVersion.datasetId);
+      setDatasetVersionId(run.datasetVersion.id);
+    }
+    if (run.agentVersion) {
+      setAgentId(run.agentVersion.agentId);
+      setAgentVersionId(run.agentVersion.id);
+    }
+    setSelected(
+      run.evaluators.map((e) => ({ id: e.evaluatorVersionId, threshold: String(e.threshold) })),
+    );
+    setConcurrency(String(run.concurrencyLimit));
+    setTimeoutSeconds(String(Math.round(run.timeoutMs / 1000)));
+    setMaxRetries(String(run.maxRetries));
+    setShowForm(true);
+    router.replace(`/p/${project.id}/experiments` as Route, { scroll: false });
+  }, [source.data]);
+
+  // sensible defaults: the only dataset/agent, their latest versions, every evaluator's latest version
+  useEffect(() => {
+    if (!showForm || fromId) return;
+    if (!datasetId && datasets.data?.length === 1) setDatasetId(datasets.data[0]!.id);
+    if (!agentId && agents.data?.length === 1) setAgentId(agents.data[0]!.id);
+  }, [showForm, fromId, datasetId, agentId, datasets.data, agents.data]);
+  useEffect(() => {
+    if (datasetId && !datasetVersionId && datasetVersions.data?.length) {
+      const latest = [...datasetVersions.data].sort((a, b) => b.version - a.version)[0]!;
+      setDatasetVersionId(latest.id);
+    }
+  }, [datasetId, datasetVersionId, datasetVersions.data]);
+  useEffect(() => {
+    if (agentId && !agentVersionId && agentVersions.data?.length) {
+      const latest = [...agentVersions.data].sort((a, b) => b.version - a.version)[0]!;
+      setAgentVersionId(latest.id);
+    }
+  }, [agentId, agentVersionId, agentVersions.data]);
+  const evaluatorDefaults = useRef(false);
+  useEffect(() => {
+    if (!showForm || fromId || evaluatorDefaults.current || !evaluatorVersions.data?.length) return;
+    evaluatorDefaults.current = true;
+    const latest = new Map<string, EvaluatorVersion>();
+    for (const version of evaluatorVersions.data) {
+      const current = latest.get(version.evaluatorId);
+      if (!current || version.version > current.version) latest.set(version.evaluatorId, version);
+    }
+    setSelected((current) =>
+      current.length > 0
+        ? current
+        : [...latest.values()].slice(0, 20).map((v) => ({ id: v.id, threshold: "0.5" })),
+    );
+  }, [showForm, fromId, evaluatorVersions.data]);
+
+  // suggest a name from what's selected until the user types one
+  const agentLabel = (() => {
+    const agent = agents.data?.find((a) => a.id === agentId);
+    const version = agentVersions.data?.find((v) => v.id === agentVersionId);
+    return agent && version ? `${agent.name} v${version.version}` : null;
+  })();
+  const datasetLabel = (() => {
+    const dataset = datasets.data?.find((d) => d.id === datasetId);
+    const version = datasetVersions.data?.find((v) => v.id === datasetVersionId);
+    return dataset && version ? `${dataset.name} v${version.version}` : null;
+  })();
+  useEffect(() => {
+    if (!nameTouched && agentLabel && datasetLabel)
+      setName(`${agentLabel} on ${datasetLabel}`.slice(0, 80));
+  }, [nameTouched, agentLabel, datasetLabel]);
   const deleteExperiment = useMutation(trpc.experiments.delete.mutationOptions());
 
   const items = experiments.data?.pages.flatMap((page) => page.items) ?? [];
@@ -127,6 +224,8 @@ export default function ExperimentsPage() {
 
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const andStart = submitter?.value === "start";
     if (!datasetVersionId || !agentVersionId) {
       toast.error("Choose a dataset version and an agent version");
       return;
@@ -143,7 +242,7 @@ export default function ExperimentsPage() {
         datasetVersionId,
         agentVersionId,
         concurrencyLimit: boundedInteger(concurrency, 10, 1, 1000),
-        timeoutMs: boundedInteger(timeoutMs, 30000, 1, 600000),
+        timeoutMs: boundedInteger(String(Number(timeoutSeconds) * 1000), 30000, 1000, 600000),
         maxRetries: boundedInteger(maxRetries, 2, 0, 10),
         evaluators: selected.map((entry, position) => ({
           evaluatorVersionId: entry.id,
@@ -152,12 +251,28 @@ export default function ExperimentsPage() {
         })),
       },
       {
-        onSuccess: () => {
-          toast.success("Experiment created");
+        onSuccess: (created) => {
           setName("");
+          setNameTouched(false);
+          setRerunOf(null);
           setSelected([]);
+          evaluatorDefaults.current = false;
           setShowForm(false);
           refresh();
+          if (!andStart) {
+            toast.success("Experiment created");
+            return;
+          }
+          startExperiment.mutate(
+            { id: created.id },
+            {
+              onSuccess: () => {
+                toast.success("Experiment started");
+                router.push(`/p/${project.id}/experiments/${created.id}` as Route);
+              },
+              onError: (error) => toast.error(`Created, but couldn't start: ${error.message}`),
+            },
+          );
         },
         onError: (error) => toast.error(error.message),
       },
@@ -205,14 +320,23 @@ export default function ExperimentsPage() {
           onSubmit={handleCreate}
           className="form-panel mt-6 space-y-7 p-5 sm:p-6"
         >
+          {rerunOf ? (
+            <p className="rounded-md bg-muted px-3 py-2 text-sm">
+              Re-running <span className="font-medium">{rerunOf}</span>. Everything is copied;
+              change the agent version (or anything else) and create.
+            </p>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="experiment-name">Name</Label>
               <Input
                 id="experiment-name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Support bot regression"
+                onChange={(event) => {
+                  setName(event.target.value);
+                  setNameTouched(true);
+                }}
+                placeholder="Picked from the agent and dataset you choose"
                 minLength={2}
                 maxLength={80}
                 required
@@ -228,7 +352,7 @@ export default function ExperimentsPage() {
                   setDatasetId(event.target.value);
                   setDatasetVersionId("");
                 }}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
                 required
               >
                 <option value="">Select a dataset</option>
@@ -246,16 +370,19 @@ export default function ExperimentsPage() {
                 id="experiment-dataset-version"
                 value={datasetVersionId}
                 onChange={(event) => setDatasetVersionId(event.target.value)}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
                 disabled={!datasetId}
                 required
               >
                 <option value="">Select a version</option>
-                {(datasetVersions.data ?? []).map((version) => (
-                  <option key={version.id} value={version.id}>
-                    v{version.version} · {new Date(version.createdAt).toLocaleDateString()}
-                  </option>
-                ))}
+                {[...(datasetVersions.data ?? [])]
+                  .sort((a, b) => b.version - a.version)
+                  .map((version, index) => (
+                    <option key={version.id} value={version.id}>
+                      v{version.version}
+                      {index === 0 ? " (latest)" : ""} · {formatDateTime(version.createdAt)}
+                    </option>
+                  ))}
               </select>
             </div>
 
@@ -268,7 +395,7 @@ export default function ExperimentsPage() {
                   setAgentId(event.target.value);
                   setAgentVersionId("");
                 }}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
                 required
               >
                 <option value="">Select an agent</option>
@@ -286,25 +413,35 @@ export default function ExperimentsPage() {
                 id="experiment-agent-version"
                 value={agentVersionId}
                 onChange={(event) => setAgentVersionId(event.target.value)}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
                 disabled={!agentId}
                 required
               >
                 <option value="">Select a version</option>
-                {(agentVersions.data ?? []).map((version) => (
-                  <option key={version.id} value={version.id}>
-                    v{version.version} · {new Date(version.createdAt).toLocaleDateString()}
-                  </option>
-                ))}
+                {[...(agentVersions.data ?? [])]
+                  .sort((a, b) => b.version - a.version)
+                  .map((version, index) => (
+                    <option key={version.id} value={version.id}>
+                      v{version.version}
+                      {index === 0 ? " (latest)" : ""} · {formatDateTime(version.createdAt)}
+                    </option>
+                  ))}
               </select>
             </div>
           </div>
 
           <div role="group" aria-labelledby="experiment-evaluators-label" className="space-y-3">
             <div className="flex items-baseline justify-between">
-              <p id="experiment-evaluators-label" className="label-caps">
-                Evaluators
-              </p>
+              <div>
+                <p id="experiment-evaluators-label" className="label-caps">
+                  Evaluators
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Each check scores 0 to 1 and passes when the score is at least its threshold. A
+                  task passes when all its checks pass. Pass/fail checks like exact match score
+                  exactly 0 or 1.
+                </p>
+              </div>
               <p className="font-mono text-xs text-muted-foreground">
                 {selected.length} / 20 selected
               </p>
@@ -344,7 +481,7 @@ export default function ExperimentsPage() {
                                   htmlFor={`threshold-${version.id}`}
                                   className="text-xs text-muted-foreground"
                                 >
-                                  threshold
+                                  pass at ≥
                                 </Label>
                                 <Input
                                   id={`threshold-${version.id}`}
@@ -378,7 +515,7 @@ export default function ExperimentsPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="experiment-concurrency">Concurrency</Label>
+              <Label htmlFor="experiment-concurrency">Cases at a time</Label>
               <Input
                 id="experiment-concurrency"
                 type="number"
@@ -390,19 +527,19 @@ export default function ExperimentsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="experiment-timeout">Timeout (ms)</Label>
+              <Label htmlFor="experiment-timeout">Timeout per case (seconds)</Label>
               <Input
                 id="experiment-timeout"
                 type="number"
                 min={1}
-                max={600000}
+                max={600}
                 step={1}
-                value={timeoutMs}
-                onChange={(event) => setTimeoutMs(event.target.value)}
+                value={timeoutSeconds}
+                onChange={(event) => setTimeoutSeconds(event.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="experiment-retries">Max retries</Label>
+              <Label htmlFor="experiment-retries">Retries per case</Label>
               <Input
                 id="experiment-retries"
                 type="number"
@@ -417,20 +554,44 @@ export default function ExperimentsPage() {
 
           <div className="flex flex-col items-stretch gap-3 border-t border-foreground/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-muted-foreground">
-              You can review the configuration before starting the run.
+              {!datasetVersionId || !agentVersionId
+                ? "Choose a dataset version and an agent version."
+                : selected.length === 0
+                  ? "Tick at least one evaluator."
+                  : `${selected.length} check${selected.length === 1 ? "" : "s"} on every case.`}
             </p>
-            <Button
-              type="submit"
-              disabled={
-                createExperiment.isPending ||
-                !name.trim() ||
-                !datasetVersionId ||
-                !agentVersionId ||
-                selected.length === 0
-              }
-            >
-              {createExperiment.isPending ? "Creating…" : "Create experiment"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                value="create"
+                variant="outline"
+                disabled={
+                  createExperiment.isPending ||
+                  startExperiment.isPending ||
+                  !name.trim() ||
+                  !datasetVersionId ||
+                  !agentVersionId ||
+                  selected.length === 0
+                }
+              >
+                {createExperiment.isPending ? "Creating…" : "Create"}
+              </Button>
+              <Button
+                type="submit"
+                value="start"
+                disabled={
+                  createExperiment.isPending ||
+                  startExperiment.isPending ||
+                  !name.trim() ||
+                  !datasetVersionId ||
+                  !agentVersionId ||
+                  selected.length === 0
+                }
+              >
+                <Play data-icon="inline-start" />
+                {startExperiment.isPending ? "Starting…" : "Create and start"}
+              </Button>
+            </div>
           </div>
           {createExperiment.error ? (
             <p role="alert" className="text-sm text-destructive">
@@ -463,7 +624,7 @@ export default function ExperimentsPage() {
             id="experiment-status-filter"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-            className="h-11 rounded-md border border-input bg-card px-3 text-sm shadow-xs sm:h-10 sm:w-44"
+            className="field-select sm:h-10 sm:w-44"
           >
             <option value="">All statuses</option>
             {STATUSES.map((status) => (
@@ -517,22 +678,60 @@ export default function ExperimentsPage() {
           {items.map((experiment) => (
             <li
               key={experiment.id}
-              className="rounded-lg border border-foreground/8 bg-card p-4 transition-colors hover:border-brand/30 sm:p-5"
+              className="surface-panel p-4 transition-colors hover:border-brand/30 sm:p-5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
                 <Link
                   href={`/p/${project.id}/experiments/${experiment.id}` as Route}
                   className="min-w-0 flex-1"
                 >
-                  <div className="flex items-start gap-3">
-                    <p className="min-w-0 flex-1 break-words font-display text-xl tracking-tight">
+                  {/* phones: badge under the title so the title gets the full width */}
+                  <div className="flex flex-col items-start gap-2 sm:flex-row sm:gap-3">
+                    <p className="min-w-0 break-words font-display text-xl tracking-tight sm:flex-1">
                       {experiment.name}
                     </p>
                     <StatusBadge status={experiment.status} />
                   </div>
-                  <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-                    {new Date(experiment.createdAt).toLocaleString()}
-                  </p>
+                  {experiment.summary ? (
+                    <p className="mt-1.5 truncate text-sm text-muted-foreground">
+                      {experiment.summary.agentName} v{experiment.summary.agentVersion} ·{" "}
+                      {experiment.summary.datasetName} v{experiment.summary.datasetVersion}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+                    {experiment.summary && experiment.summary.passRate !== null ? (
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="block h-full rounded-full bg-foreground/80"
+                            style={{ width: percent(experiment.summary.passRate) }}
+                          />
+                        </span>
+                        <span className="text-foreground tabular-nums">
+                          {percent(experiment.summary.passRate)} passed
+                        </span>
+                      </span>
+                    ) : null}
+                    {experiment.summary && experiment.summary.tasksTotal > 0 ? (
+                      <span className="tabular-nums">
+                        {experiment.status === "running" || experiment.status === "cancelling"
+                          ? `${experiment.summary.tasksDone} / ${experiment.summary.tasksTotal} cases done`
+                          : `${experiment.summary.tasksTotal} cases`}
+                      </span>
+                    ) : null}
+                    {experiment.startedAt && experiment.completedAt ? (
+                      <span className="tabular-nums">
+                        took{" "}
+                        {formatDuration(
+                          Date.parse(experiment.completedAt) - Date.parse(experiment.startedAt),
+                        )}
+                      </span>
+                    ) : null}
+                    <span>{formatDateTime(experiment.createdAt)}</span>
+                  </div>
                 </Link>
                 <div className="flex shrink-0 items-center gap-3">
                   <Link
