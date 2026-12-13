@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { QueryError } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
+import { formatDateTime } from "@/lib/format";
 
 const PAGE_SIZE = 25;
 
@@ -154,7 +155,7 @@ export function DatasetVersions({ datasetId }: { datasetId: string }) {
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-mono text-xs text-muted-foreground">
-                  {new Date(version.createdAt).toLocaleString()}
+                  {formatDateTime(version.createdAt)}
                 </span>
                 <Button
                   variant="ghost"

@@ -3,67 +3,21 @@
 import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
-import { Textarea } from "@hornet/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Database, History, Plus, X } from "lucide-react";
+import { Database, History, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { DatasetVersionEditor } from "@/components/dataset-version-editor";
 import { DatasetVersions } from "@/components/dataset-versions";
 import { EditButton, EditDetailsForm } from "@/components/edit-details";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
 import { useListFilter, ListFilter } from "@/components/list-filter";
+import type { DatasetItem } from "@/lib/dataset-items";
 import { useTRPC } from "@/utils/trpc";
-
-const EXAMPLE_ITEMS = `[
-  {
-    "externalId": "case_001",
-    "input": { "question": "Where is my order?" },
-    "expected": { "intent": "order_tracking" },
-    "metadata": { "category": "support" }
-  }
-]`;
-
-type DatasetItem = {
-  externalId: string;
-  input: unknown;
-  expected?: unknown;
-  metadata?: Record<string, unknown>;
-};
-
-function parseItems(raw: string): DatasetItem[] | null {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return null;
-
-    const valid = parsed.every(
-      (item) =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof (item as { externalId?: unknown }).externalId === "string" &&
-        (item as { externalId: string }).externalId.trim().length > 0 &&
-        "input" in item,
-    );
-
-    if (!valid) return null;
-    const ids = parsed.map((item) => (item as DatasetItem).externalId.trim());
-    if (new Set(ids).size !== ids.length) return null;
-
-    return parsed.map((item) => {
-      const value = item as DatasetItem;
-      return {
-        externalId: value.externalId.trim(),
-        input: value.input,
-        expected: value.expected,
-        metadata: value.metadata,
-      };
-    });
-  } catch {
-    return null;
-  }
-}
+import { formatDate } from "@/lib/format";
 
 export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canWrite: boolean }) {
   const trpc = useTRPC();
@@ -74,7 +28,6 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
   const [versionFor, setVersionFor] = useState<string | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [items, setItems] = useState(EXAMPLE_ITEMS);
 
   const datasets = useQuery(trpc.datasets.list.queryOptions({ projectId }));
   const createDataset = useMutation(trpc.datasets.create.mutationOptions());
@@ -83,7 +36,6 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
   const updateDataset = useMutation(trpc.datasets.update.mutationOptions());
   const itemsList = datasets.data ?? [];
   const filter = useListFilter(itemsList, (dataset) => dataset.name);
-  const parsedItems = parseItems(items);
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: trpc.datasets.list.queryKey({ projectId }) });
@@ -133,17 +85,9 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
     );
   }
 
-  function handleVersion(event: React.FormEvent<HTMLFormElement>, datasetId: string) {
-    event.preventDefault();
-    if (!parsedItems) {
-      toast.error(
-        "Use a non-empty JSON array with unique externalId values and an input for every item",
-      );
-      return;
-    }
-
+  function handleVersion(datasetId: string, items: DatasetItem[]) {
     createVersion.mutate(
-      { datasetId, items: parsedItems },
+      { datasetId, items },
       {
         onSuccess: (version) => {
           toast.success(`Version ${version.version} created`);
@@ -257,10 +201,7 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
           ) : null}
           <ul className="mt-6 space-y-3">
             {filter.filtered.map((dataset) => (
-              <li
-                key={dataset.id}
-                className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5"
-              >
+              <li key={dataset.id} className="surface-panel p-4 sm:p-5">
                 {editingId === dataset.id ? (
                   <EditDetailsForm
                     id={`dataset-edit-${dataset.id}`}
@@ -276,19 +217,14 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
                         <Database className="size-4" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                        <p className="break-words font-display text-lg font-medium tracking-[-0.01em]">
                           {dataset.name}
                         </p>
                         <p className="mt-1 break-words text-sm leading-5 text-muted-foreground">
                           {dataset.description ?? "Versioned evaluation test cases."}
                         </p>
                         <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground">
-                          Created{" "}
-                          {new Date(dataset.createdAt).toLocaleDateString(undefined, {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })}
+                          Created {formatDate(dataset.createdAt)}
                         </p>
                       </div>
                     </div>
@@ -319,11 +255,11 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
                             }
                           >
                             {versionFor === dataset.id ? (
-                              <ChevronUp data-icon="inline-start" />
+                              <X data-icon="inline-start" />
                             ) : (
-                              <ChevronDown data-icon="inline-start" />
+                              <Plus data-icon="inline-start" />
                             )}
-                            New version
+                            {versionFor === dataset.id ? "Close" : "New version"}
                           </Button>
                           <EditButton
                             name={dataset.name}
@@ -351,48 +287,12 @@ export function DatasetsPanel({ projectId, canWrite }: { projectId: string; canW
                 ) : null}
 
                 {versionFor === dataset.id ? (
-                  <form
-                    id={`version-form-${dataset.id}`}
-                    onSubmit={(event) => handleVersion(event, dataset.id)}
-                    className="mt-5 space-y-4 rounded-md border border-foreground/10 bg-muted/25 p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label htmlFor={`items-${dataset.id}`}>Test cases (JSON array)</Label>
-                      <span
-                        aria-live="polite"
-                        className={`font-mono text-xs ${parsedItems ? "text-success" : "text-destructive"}`}
-                      >
-                        {parsedItems
-                          ? `${parsedItems.length} valid item${parsedItems.length === 1 ? "" : "s"}`
-                          : "Invalid or duplicate items"}
-                      </span>
-                    </div>
-                    <Textarea
-                      id={`items-${dataset.id}`}
-                      value={items}
-                      onChange={(event) => setItems(event.target.value)}
-                      rows={12}
-                      spellCheck={false}
-                      className="bg-background font-mono text-xs leading-5"
-                      aria-describedby={`items-hint-${dataset.id}`}
-                    />
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <p
-                        id={`items-hint-${dataset.id}`}
-                        className="text-xs leading-5 text-muted-foreground"
-                      >
-                        Each item needs a unique externalId and an input.
-                      </p>
-                      <Button type="submit" disabled={createVersion.isPending || !parsedItems}>
-                        {createVersion.isPending ? "Snapshotting…" : "Create immutable version"}
-                      </Button>
-                    </div>
-                    {createVersion.error ? (
-                      <p role="alert" className="text-sm text-destructive">
-                        {createVersion.error.message}
-                      </p>
-                    ) : null}
-                  </form>
+                  <DatasetVersionEditor
+                    datasetId={dataset.id}
+                    pending={createVersion.isPending}
+                    onCreate={(items) => handleVersion(dataset.id, items)}
+                    onCancel={() => setVersionFor(null)}
+                  />
                 ) : null}
               </li>
             ))}

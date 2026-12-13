@@ -27,10 +27,10 @@ import { router } from "../init";
 import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const datasetsRouter = router({
-  create: protectedProcedure
+  create: projectProcedure
     .input(createDatasetInput)
     .output(datasetOutput)
-    .mutation(({ ctx, input }) => createDataset(ctx, ctx.user.id, input)),
+    .mutation(({ ctx, input }) => createDataset(ctx, ctx.actorId, input)),
   list: projectProcedure
     .input(projectDatasetsInput)
     .output(datasetListOutput)
