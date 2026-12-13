@@ -10,40 +10,24 @@ import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { EditButton, EditDetailsForm } from "@/components/edit-details";
-import { JsonEditor, parseJson } from "@/components/json-editor";
+import { EvaluatorVersionForm } from "@/components/evaluator-version-form";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
+import { KIND_INFO, summarizeConfig } from "@/lib/evaluator-config";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
 
-const CONFIG_TEMPLATES: Record<string, unknown> = {
-  exact_match: {},
-  contains: { value: "" },
-  keywords: { values: ["required phrase"] },
-  json_schema: { schema: { type: "object", properties: {} } },
-  llm_judge: { prompt: "Rate the output from 0 to 1 and explain briefly." },
-  custom_http: { endpoint: "https://evals.example.com/score" },
-};
-
-const KIND_HINTS: Record<string, string> = {
-  llm_judge:
-    "Scored by the model configured on the worker (LLM_JUDGE_BASE_URL and LLM_JUDGE_MODEL; any OpenAI-compatible API, including a local Ollama). Without one, results show as failed. Optional: model, scale (0-1 or 0-100), timeoutMs.",
-  custom_http:
-    "POSTs each output to your endpoint. To send a bearer token, set authEnv to a worker variable named HORNET_EVAL_SECRET_… .",
-};
-
-function templateFor(kind: string) {
-  return JSON.stringify(CONFIG_TEMPLATES[kind] ?? {}, null, 2);
-}
-
 function EvaluatorRow({
   evaluator,
+  latest,
   canWrite,
   onDelete,
   deletePending,
 }: {
   evaluator: { id: string; name: string; createdAt: string };
+  latest: { version: number; kind: string; config: Record<string, unknown> } | null;
   canWrite: boolean;
   onDelete: (id: string) => void;
   deletePending: boolean;
@@ -53,10 +37,6 @@ function EvaluatorRow({
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showVersionForm, setShowVersionForm] = useState(false);
-  const [kind, setKind] = useState("");
-  const [config, setConfig] = useState(templateFor(""));
-
-  const kinds = useQuery(trpc.evaluatorKinds.list.queryOptions());
   const versions = useQuery(
     trpc.evaluators.listVersions.queryOptions({ evaluatorId: evaluator.id }, { enabled: expanded }),
   );
@@ -80,44 +60,18 @@ function EvaluatorRow({
     );
   }
 
-  const activeKinds = (kinds.data ?? []).filter((entry) => entry.isActive);
-
-  function handleCreateVersion(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsed = parseJson(config);
-    if (
-      !parsed.ok ||
-      typeof parsed.value !== "object" ||
-      parsed.value === null ||
-      Array.isArray(parsed.value)
-    ) {
-      toast.error("Config must be a JSON object");
-      return;
-    }
-    if (!kind) {
-      toast.error("Choose an evaluator kind");
-      return;
-    }
-    if (kind === "keywords") {
-      const values = (parsed.value as { values?: unknown }).values;
-      if (
-        !Array.isArray(values) ||
-        values.length === 0 ||
-        values.some((value) => typeof value !== "string" || !value.trim())
-      ) {
-        toast.error("Keywords requires at least one non-empty string in values");
-        return;
-      }
-    }
-
+  function handleCreateVersion(kind: string, config: Record<string, unknown>) {
     createVersion.mutate(
-      { evaluatorId: evaluator.id, kind, config: parsed.value as Record<string, unknown> },
+      { evaluatorId: evaluator.id, kind, config },
       {
-        onSuccess: () => {
-          toast.success("Version created");
+        onSuccess: (created) => {
+          toast.success(`Version ${created.version} created`);
           setShowVersionForm(false);
           queryClient.invalidateQueries({
             queryKey: trpc.evaluators.listVersions.queryKey({ evaluatorId: evaluator.id }),
+          });
+          queryClient.invalidateQueries({
+            queryKey: trpc.evaluators.listProjectVersions.queryKey(),
           });
         },
         onError: (error) => toast.error(error.message),
@@ -125,8 +79,11 @@ function EvaluatorRow({
     );
   }
 
+  const sortedVersions = [...(versions.data ?? [])].sort((a, b) => b.version - a.version);
+  const newest = sortedVersions[0] ?? latest;
+
   return (
-    <li className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5">
+    <li className="surface-panel p-4 sm:p-5">
       {editing ? (
         <EditDetailsForm
           id={`evaluator-edit-${evaluator.id}`}
@@ -141,16 +98,23 @@ function EvaluatorRow({
           <div className="min-w-0">
             <p className="break-words font-display text-xl tracking-tight">{evaluator.name}</p>
             <p className="mt-1 truncate text-sm text-muted-foreground">
-              Configurable scoring strategy
+              {latest ? (
+                <>
+                  <span className="text-foreground/80">
+                    {KIND_INFO[latest.kind]?.label ?? latest.kind}
+                  </span>
+                  {" · "}
+                  {summarizeConfig(latest.kind, latest.config)}
+                  <span className="ml-1.5 font-mono text-xs">v{latest.version}</span>
+                </>
+              ) : (
+                "No versions yet: add one to use it in experiments"
+              )}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <span className="hidden font-mono text-xs text-muted-foreground sm:block">
-              {new Date(evaluator.createdAt).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
+              {formatDate(evaluator.createdAt)}
             </span>
             <Button
               variant="outline"
@@ -189,8 +153,12 @@ function EvaluatorRow({
                 variant={showVersionForm ? "outline" : "default"}
                 onClick={() => setShowVersionForm((open) => !open)}
               >
-                <Plus data-icon="inline-start" />
-                {showVersionForm ? "Cancel" : "New version"}
+                {showVersionForm ? (
+                  <X data-icon="inline-start" />
+                ) : (
+                  <Plus data-icon="inline-start" />
+                )}
+                {showVersionForm ? "Close" : "New version"}
               </Button>
             ) : null}
           </div>
@@ -213,63 +181,53 @@ function EvaluatorRow({
               No versions yet. Add a scoring strategy to use this evaluator in an experiment.
             </p>
           ) : (
-            <ul className="divide-y divide-foreground/10 border-y border-foreground/10">
-              {(versions.data ?? []).map((version) => (
-                <li key={version.id} className="py-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="font-mono text-sm">
-                      v{version.version} · {version.kind}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {new Date(version.createdAt).toLocaleString()}
+            <ul className="space-y-2">
+              {sortedVersions.map((version, index) => (
+                <li key={version.id} className="rounded-md border border-border bg-background p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="font-mono text-sm">v{version.version}</span>
+                      <span className="text-sm font-medium">
+                        {KIND_INFO[version.kind]?.label ?? version.kind}
+                      </span>
+                      {index === 0 ? (
+                        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[0.625rem] text-muted-foreground uppercase">
+                          latest
+                        </span>
+                      ) : null}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {formatDateTime(version.createdAt)}
                     </span>
                   </div>
-                  <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground">
-                    {JSON.stringify(version.config, null, 2)}
-                  </pre>
+                  <p className="mt-1 text-sm break-words text-muted-foreground">
+                    {summarizeConfig(version.kind, version.config)}
+                  </p>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                      Config
+                    </summary>
+                    <pre className="mt-1.5 max-h-40 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">
+                      {JSON.stringify(version.config, null, 2)}
+                    </pre>
+                  </details>
                 </li>
               ))}
             </ul>
           )}
 
-          {showVersionForm && canWrite ? (
-            <form onSubmit={handleCreateVersion} className="space-y-3">
-              <div className="space-y-2">
-                <Label htmlFor={`evaluator-kind-${evaluator.id}`}>Kind</Label>
-                <select
-                  id={`evaluator-kind-${evaluator.id}`}
-                  value={kind}
-                  onChange={(event) => {
-                    setKind(event.target.value);
-                    setConfig(templateFor(event.target.value));
-                  }}
-                  className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
-                  required
-                >
-                  <option value="">Select a kind</option>
-                  {activeKinds.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.label} ({entry.id})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <JsonEditor
-                id={`evaluator-config-${evaluator.id}`}
-                label="Config (JSON)"
-                value={config}
-                onChange={setConfig}
-                hint={KIND_HINTS[kind] ?? "Validated against the kind schema when saved."}
-              />
-              <div className="flex justify-end">
-                <Button
-                  type="submit"
-                  disabled={createVersion.isPending || !kind || !parseJson(config).ok}
-                >
-                  {createVersion.isPending ? "Creating..." : "Create version"}
-                </Button>
-              </div>
-            </form>
+          {showVersionForm && canWrite && !versions.isLoading ? (
+            <EvaluatorVersionForm
+              evaluatorId={evaluator.id}
+              latest={
+                newest
+                  ? { version: newest.version, kind: newest.kind, config: newest.config }
+                  : null
+              }
+              pending={createVersion.isPending}
+              onCreate={handleCreateVersion}
+              onCancel={() => setShowVersionForm(false)}
+            />
           ) : null}
         </div>
       ) : null}
@@ -286,6 +244,18 @@ export default function EvaluatorsPage() {
   const [name, setName] = useState("");
 
   const evaluators = useQuery(trpc.evaluators.list.queryOptions({ projectId: project.id }));
+  const projectVersions = useQuery(
+    trpc.evaluators.listProjectVersions.queryOptions({ projectId: project.id }),
+  );
+  const latestByEvaluator = new Map<
+    string,
+    { version: number; kind: string; config: Record<string, unknown> }
+  >();
+  for (const version of projectVersions.data ?? []) {
+    const current = latestByEvaluator.get(version.evaluatorId);
+    if (!current || version.version > current.version)
+      latestByEvaluator.set(version.evaluatorId, version);
+  }
   const createEvaluator = useMutation(trpc.evaluators.create.mutationOptions());
   const deleteEvaluator = useMutation(trpc.evaluators.delete.mutationOptions());
 
@@ -368,7 +338,7 @@ export default function EvaluatorsPage() {
             />
           </div>
           <Button type="submit" disabled={createEvaluator.isPending}>
-            {createEvaluator.isPending ? "Creating..." : "Create"}
+            {createEvaluator.isPending ? "Creating…" : "Create"}
           </Button>
         </form>
       ) : null}
@@ -411,6 +381,7 @@ export default function EvaluatorsPage() {
               <EvaluatorRow
                 key={evaluator.id}
                 evaluator={evaluator}
+                latest={latestByEvaluator.get(evaluator.id) ?? null}
                 canWrite={canWrite}
                 onDelete={handleDelete}
                 deletePending={deleteEvaluator.isPending}

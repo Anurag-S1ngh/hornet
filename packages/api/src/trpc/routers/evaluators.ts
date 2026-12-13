@@ -6,6 +6,7 @@ import {
   listEvaluators,
   listEvaluatorVersions,
   listProjectEvaluatorVersions,
+  tryEvaluatorVersion,
   updateEvaluator,
 } from "../../modules/evaluators/evaluators.service";
 import {
@@ -19,6 +20,8 @@ import {
   evaluatorVersionsInput,
   projectEvaluatorVersionListOutput,
   projectEvaluatorsInput,
+  tryEvaluatorVersionInput,
+  tryEvaluatorVersionOutput,
   updateEvaluatorInput,
 } from "../../modules/evaluators/evaluators.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
@@ -26,10 +29,10 @@ import { router } from "../init";
 import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const evaluatorsRouter = router({
-  create: protectedProcedure
+  create: projectProcedure
     .input(createEvaluatorInput)
     .output(evaluatorOutput)
-    .mutation(({ ctx, input }) => createEvaluator(ctx, ctx.user.id, input)),
+    .mutation(({ ctx, input }) => createEvaluator(ctx, ctx.actorId, input)),
   list: projectProcedure
     .input(projectEvaluatorsInput)
     .output(evaluatorListOutput)
@@ -46,10 +49,14 @@ export const evaluatorsRouter = router({
     .input(evaluatorIdInput)
     .output(deleteOutput)
     .mutation(({ ctx, input }) => deleteEvaluator(ctx, ctx.user.id, input.id)),
-  createVersion: protectedProcedure
+  createVersion: projectProcedure
     .input(createEvaluatorVersionInput)
     .output(evaluatorVersionOutput)
-    .mutation(({ ctx, input }) => createEvaluatorVersion(ctx, ctx.user.id, input)),
+    .mutation(({ ctx, input }) => createEvaluatorVersion(ctx, ctx.actorId, input)),
+  tryVersion: projectProcedure
+    .input(tryEvaluatorVersionInput)
+    .output(tryEvaluatorVersionOutput)
+    .mutation(({ ctx, input }) => tryEvaluatorVersion(ctx, ctx.actorId, input)),
   listVersions: projectProcedure
     .input(evaluatorVersionsInput)
     .output(evaluatorVersionListOutput)

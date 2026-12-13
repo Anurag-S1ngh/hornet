@@ -66,6 +66,26 @@ export const projectEvaluatorVersionOutput = z.object({
 
 export const projectEvaluatorVersionListOutput = z.array(projectEvaluatorVersionOutput);
 
+/** Run an unsaved version once on a sample, to check its config (and reach its endpoint) before saving. */
+export const tryEvaluatorVersionInput = z.object({
+  evaluatorId: z.uuid(),
+  kind: evaluatorKindSchema,
+  config: z.record(z.string(), z.unknown()),
+  sample: z.object({
+    input: z.unknown(),
+    expected: z.unknown(),
+    output: z.unknown(),
+  }),
+});
+
+export const tryEvaluatorVersionOutput = z.object({
+  status: z.enum(["succeeded", "failed", "skipped"]),
+  score: z.number().nullable(),
+  reason: z.string(),
+  latencyMs: z.number().int(),
+});
+
+export type TryEvaluatorVersionInput = z.infer<typeof tryEvaluatorVersionInput>;
 export type CreateEvaluatorInput = z.infer<typeof createEvaluatorInput>;
 export type UpdateEvaluatorInput = z.infer<typeof updateEvaluatorInput>;
 export type CreateEvaluatorVersionInput = z.infer<typeof createEvaluatorVersionInput>;

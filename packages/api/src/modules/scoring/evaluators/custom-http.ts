@@ -99,7 +99,7 @@ export const customHttpEvaluator: Evaluator = {
             reason: error instanceof Error ? error.message : "Custom evaluator failed",
           };
         }
-        await Bun.sleep(500 + Math.floor(Math.random() * 250));
+        await new Promise((resolve) => setTimeout(resolve, 500 + Math.floor(Math.random() * 250)));
       }
     }
 

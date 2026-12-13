@@ -8,12 +8,14 @@ import {
   requireActiveKind,
   validateEvaluatorConfig,
 } from "../scoring/kinds.service";
+import { evaluateWith } from "../scoring/registry";
 import type { WorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
 import type {
   CreateEvaluatorInput,
   CreateEvaluatorVersionInput,
   UpdateEvaluatorInput,
+  TryEvaluatorVersionInput,
 } from "./evaluators.schema";
 
 const evaluatorColumns = {
@@ -267,4 +269,35 @@ export async function listProjectEvaluatorVersions(
     config: row.config as Record<string, unknown>,
     createdAt: row.createdAt.toISOString(),
   }));
+}
+
+export async function tryEvaluatorVersion(
+  ctx: Context,
+  userId: string,
+  input: TryEvaluatorVersionInput,
+) {
+  // owners and admins only: like saving a version, this can make outbound requests
+  await requireEvaluatorRole(ctx, userId, input.evaluatorId, ["owner", "admin"]);
+  const kind = await requireActiveKind(ctx, input.kind);
+  validateEvaluatorConfig(kind.configSchema, input.config);
+  assertSafeEvaluatorConfig(input.kind, input.config);
+
+  const started = performance.now();
+  const result = await evaluateWith(input.kind, {
+    taskId: `try-${crypto.randomUUID()}`,
+    evaluatorVersionId: "00000000-0000-0000-0000-000000000000",
+    input: input.sample.input ?? null,
+    expected: input.sample.expected ?? null,
+    output: input.sample.output ?? null,
+    metadata: {},
+    config: input.config,
+    signal: AbortSignal.timeout(30_000),
+    fetch,
+  });
+  return {
+    status: result.status,
+    score: result.status === "succeeded" ? result.score : null,
+    reason: result.reason,
+    latencyMs: Math.round(performance.now() - started),
+  };
 }

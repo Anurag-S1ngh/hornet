@@ -128,7 +128,7 @@ export const llmJudgeEvaluator: Evaluator = {
             reason: error instanceof Error ? error.message : "Judge request failed",
           };
         }
-        await Bun.sleep(500 + Math.floor(Math.random() * 250));
+        await new Promise((resolve) => setTimeout(resolve, 500 + Math.floor(Math.random() * 250)));
       }
     }
 
