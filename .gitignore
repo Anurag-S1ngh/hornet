@@ -60,3 +60,6 @@ temp
 # Playwright
 test-results/
 playwright-report/
+
+# demo video pipeline and renders (kept local)
+/video/
