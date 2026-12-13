@@ -5,7 +5,7 @@ import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
 import { GitCompareArrows } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useProject } from "@/components/project-context";
 import { StatusBadge } from "@/components/status-badge";
@@ -50,7 +50,27 @@ function formatCostDelta(value: number | null) {
 function formatDurationDelta(value: number | null) {
   if (value === null) return "—";
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  return `${sign}${Math.round(Math.abs(value))}ms`;
+  const ms = Math.abs(value);
+  return `${sign}${ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`}`;
+}
+
+/** Warning codes from the comparison API, as sentences. */
+function describeWarning(warning: string) {
+  const [code, detail] = warning.split(":");
+  switch (code) {
+    case "dataset_version_differs":
+      return "These runs used different dataset versions, so some cases may not line up.";
+    case "sample_below_minimum":
+      return "Fewer shared cases than the minimum sample size, so the verdict is inconclusive.";
+    case "tasks_missing":
+      return "Some cases are missing from one of the runs and weren’t compared.";
+    case "evaluator_missing_in_candidate":
+      return `The candidate wasn’t scored by “${detail}”.`;
+    case "evaluator_missing_in_baseline":
+      return `The baseline wasn’t scored by “${detail}”.`;
+    default:
+      return warning.replaceAll("_", " ");
+  }
 }
 
 export default function ComparePage() {
@@ -148,6 +168,28 @@ export default function ComparePage() {
     (experiment) => experiment.id !== baselineExperimentId,
   );
   const runsWithExperiments = (versionRuns.data ?? []).filter((entry) => entry.latestExperiment);
+  const baselineRun = comparable.data?.find((experiment) => experiment.id === baselineExperimentId);
+  // same dataset version first: those compare like for like
+  const sortedCandidates = [...availableExperiments].sort(
+    (a, b) =>
+      Number(b.datasetVersionId === baselineRun?.datasetVersionId) -
+      Number(a.datasetVersionId === baselineRun?.datasetVersionId),
+  );
+
+  // start with the newest run as the candidate and the run before it (same cases) as the baseline
+  const preselected = useRef(false);
+  useEffect(() => {
+    const runs = [...(comparable.data ?? [])].sort((a, b) =>
+      (b.completedAt ?? "").localeCompare(a.completedAt ?? ""),
+    );
+    if (preselected.current || runs.length < 2) return;
+    preselected.current = true;
+    const newest = runs[0]!;
+    const previous =
+      runs.slice(1).find((run) => run.datasetVersionId === newest.datasetVersionId) ?? runs[1]!;
+    setBaselineExperimentId(previous.id);
+    setCandidateExperiments([newest.id]);
+  }, [comparable.data]);
 
   function startComparison() {
     const parsedDelta = Number(minScoreDelta);
@@ -231,12 +273,13 @@ export default function ComparePage() {
                   setBaselineExperimentId(event.target.value);
                   setCandidateExperiments([]);
                 }}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
               >
                 <option value="">Select a baseline</option>
                 {(comparable.data ?? []).map((experiment) => (
                   <option key={experiment.id} value={experiment.id}>
-                    {experiment.name} · agent v{experiment.agentVersion.version}
+                    {experiment.name} · agent v{experiment.agentVersion.version} · dataset v
+                    {experiment.datasetVersion.version}
                   </option>
                 ))}
               </select>
@@ -249,7 +292,7 @@ export default function ComparePage() {
                 {availableExperiments.length === 0 ? (
                   <p className="text-xs text-muted-foreground">Select a baseline first.</p>
                 ) : (
-                  availableExperiments.map((experiment) => (
+                  sortedCandidates.map((experiment) => (
                     <label key={experiment.id} className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"
@@ -263,8 +306,17 @@ export default function ComparePage() {
                         }
                         className="size-4 accent-foreground"
                       />
-                      <span>
-                        {experiment.name} · agent v{experiment.agentVersion.version}
+                      <span className="min-w-0">
+                        {experiment.name}{" "}
+                        <span className="text-muted-foreground">
+                          · agent v{experiment.agentVersion.version}
+                        </span>
+                        {baselineRun &&
+                        experiment.datasetVersionId !== baselineRun.datasetVersionId ? (
+                          <span className="ml-1.5 text-xs text-amber-400">
+                            dataset v{experiment.datasetVersion.version}: different cases
+                          </span>
+                        ) : null}
                       </span>
                     </label>
                   ))
@@ -284,7 +336,7 @@ export default function ComparePage() {
                   setBaselineVersionId("");
                   setCandidateVersions([]);
                 }}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
               >
                 <option value="">Select an agent</option>
                 {(agents.data ?? []).map((agent) => (
@@ -305,7 +357,7 @@ export default function ComparePage() {
                     current.filter((id) => id !== event.target.value),
                   );
                 }}
-                className="h-9 w-full border border-foreground/15 bg-background px-3 text-sm"
+                className="field-select"
                 disabled={!agentId}
               >
                 <option value="">Automatic (previous version)</option>
@@ -358,42 +410,56 @@ export default function ComparePage() {
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="space-y-2">
-            <Label htmlFor="compare-delta">Min score delta</Label>
-            <Input
-              id="compare-delta"
-              type="number"
-              min={0}
-              max={1}
-              step={0.01}
-              value={minScoreDelta}
-              onChange={(event) => setMinScoreDelta(event.target.value)}
-            />
+        <details className="group rounded-md border border-border">
+          <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground">
+            Advanced: what counts as a change
+          </summary>
+          <div className="grid gap-4 border-t border-border p-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="compare-delta">Min score change</Label>
+              <Input
+                id="compare-delta"
+                type="number"
+                min={0}
+                max={1}
+                step={0.01}
+                value={minScoreDelta}
+                onChange={(event) => setMinScoreDelta(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                A case counts as improved or regressed only if its score moves by at least this much
+                (0.05 = 5 points on a 0–1 scale).
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="compare-sample">Min shared cases</Label>
+              <Input
+                id="compare-sample"
+                type="number"
+                min={1}
+                step={1}
+                value={minSampleSize}
+                onChange={(event) => setMinSampleSize(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                With fewer cases in common than this, the verdict is “inconclusive” rather than a
+                guess.
+              </p>
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="compare-sample">Min sample size</Label>
-            <Input
-              id="compare-sample"
-              type="number"
-              min={1}
-              step={1}
-              value={minSampleSize}
-              onChange={(event) => setMinSampleSize(event.target.value)}
-            />
-          </div>
-          <div className="flex items-end">
-            <Button
-              onClick={startComparison}
-              disabled={
-                mode === "experiments"
-                  ? !baselineExperimentId || candidateExperiments.length === 0
-                  : !agentId
-              }
-            >
-              Compare
-            </Button>
-          </div>
+        </details>
+
+        <div className="flex justify-end">
+          <Button
+            onClick={startComparison}
+            disabled={
+              mode === "experiments"
+                ? !baselineExperimentId || candidateExperiments.length === 0
+                : !agentId
+            }
+          >
+            Compare
+          </Button>
         </div>
       </div>
 
@@ -416,7 +482,7 @@ export default function ComparePage() {
           versionComparison.data.selection.warnings.length > 0 ? (
             <ul className="space-y-1 text-xs text-amber-600 dark:text-amber-400">
               {versionComparison.data.selection.warnings.map((warning) => (
-                <li key={warning}>{warning.replaceAll("_", " ")}</li>
+                <li key={warning}>{describeWarning(warning)}</li>
               ))}
             </ul>
           ) : null}
@@ -495,7 +561,7 @@ export default function ComparePage() {
           {candidate.warnings.length > 0 ? (
             <ul className="space-y-1 text-xs text-amber-600 dark:text-amber-400">
               {candidate.warnings.map((warning) => (
-                <li key={warning}>{warning.replaceAll("_", " ")}</li>
+                <li key={warning}>{describeWarning(warning)}</li>
               ))}
             </ul>
           ) : null}
@@ -533,7 +599,7 @@ export default function ComparePage() {
                         </span>
                         {evaluator.warning ? (
                           <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">
-                            {evaluator.warning.replaceAll("_", " ")}
+                            {describeWarning(evaluator.warning)}
                           </span>
                         ) : null}
                       </td>
