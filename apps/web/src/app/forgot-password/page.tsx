@@ -6,7 +6,6 @@ import { ForgotPasswordForm } from "@/components/password-reset-forms";
 export default function ForgotPasswordPage() {
   return (
     <AuthShell
-      eyebrow="Account recovery"
       title="Forgot your password?"
       description="Enter the email you sign in with and we’ll send you a link to choose a new password."
       footer={

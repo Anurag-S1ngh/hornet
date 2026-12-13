@@ -15,6 +15,7 @@ import {
   REFRESH_TOKEN_TTL_SECONDS,
 } from "../../lib/session";
 import type { Context } from "../../trpc/context";
+import { createDefaultWorkspace } from "../workspaces/workspaces.service";
 import type { LoginInput, SignupInput } from "./auth.schema";
 import type { AuthResult, AuthUser } from "./auth.types";
 
@@ -145,6 +146,9 @@ export async function signup(ctx: Context, input: SignupInput): Promise<AuthResu
           message: "Failed to create user",
         });
       }
+
+      // every new account starts with a workspace it owns
+      await createDefaultWorkspace(tx, created);
 
       const tokenHash = hashToken(refreshToken);
       const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000);

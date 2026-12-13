@@ -62,12 +62,12 @@ export function AcceptInvitation({ token }: { token: string | null }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start gap-4 rounded-lg border border-foreground/10 bg-card p-5">
+      <div className="flex items-start gap-4 surface-panel p-5">
         <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand/10 text-brand-deep dark:text-brand">
           <Users className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0 text-sm leading-6">
-          <p className="break-words font-display text-lg font-semibold tracking-tight">
+          <p className="break-words font-display text-lg font-medium tracking-[-0.01em]">
             {invite.workspaceName}
           </p>
           <p className="text-muted-foreground">

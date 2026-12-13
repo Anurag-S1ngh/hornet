@@ -1,104 +1,272 @@
 @import "@hornet/ui/globals.css";
 
 @theme inline {
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
-  --font-display: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  /* One typeface everywhere: every font slot resolves to Inter. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-wordmark: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
-  --color-dot-red: oklch(0.6 0.21 22);
-  --color-dot-blue: oklch(0.64 0.17 248);
-  --color-dot-violet: oklch(0.62 0.22 300);
-  --color-dot-green: oklch(0.72 0.17 150);
-  --color-dot-amber: oklch(0.82 0.15 85);
-  --color-signal: #e9652b;
+  /* Data-viz dots. Deliberately avoids the ribbon's orange/coral/pink. */
+  --color-dot-red: #df1b41;
+  --color-dot-blue: #0a7bba;
+  --color-dot-violet: #533afd;
+  --color-dot-green: #0e8a5f;
+  --color-dot-amber: #b7791f;
+  --color-signal: var(--brand);
 
-  --color-paper: #fcfbf7;
-  --color-ink: #121412;
-  --color-graphite: #1b1e1b;
-  --color-ink-soft: #252824;
-  --color-brand: #ed6a32;
-  --color-brand-deep: #bd461a;
-  --color-peach: #f5d2bc;
-  --color-lilac: #c2abf3;
-  --color-brand-violet: #5b2bd6;
+  /* Core palette */
+  --color-navy: #061b31;
+  --color-navy-deep: #0a2540;
+  --color-slate: #64748d;
+  --color-slate-deep: #50617a;
+  --color-violet: #533afd;
+  --color-mist: #e5edf5;
+  --color-cloud: #f6f9fc;
+  --color-frost: #f8fafd;
 
-  --color-butter: #fdf7de;
-  --color-mustard: #de9e37;
-  --color-mustard-ink: #c98a22;
-  --color-mustard-deep: #9a660b;
-  --color-success: #39734a;
-  --color-warning: #996515;
+  /* Legacy names kept so existing classes keep resolving. */
+  --color-paper: #ffffff;
+  --color-ink: #061b31;
+  --color-graphite: #0a2540;
+  --color-ink-soft: #1a3655;
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-violet: #533afd;
+  --color-peach: #eef1fb;
+  --color-lilac: #c9c2ff;
+  --color-butter: #f6f9fc;
+  --color-mustard: #b7791f;
+  --color-mustard-ink: #9a5b00;
+  --color-mustard-deep: #7a4a00;
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --shadow-card: none;
+  --shadow-float: none;
 }
 
-:root {
-  --background: #f4f3ed;
-  --foreground: #1b1e1b;
-  --card: #fcfbf7;
-  --card-foreground: #1b1e1b;
-  --popover: #fcfbf7;
-  --popover-foreground: #1b1e1b;
-  --primary: #bd461a;
-  --primary-foreground: #fffaf5;
-  --secondary: #e8e8df;
-  --secondary-foreground: #282c27;
-  --muted: #e9e8e0;
-  --muted-foreground: #5c625b;
-  --accent: #e8e9df;
-  --accent-foreground: #20241f;
-  --destructive: #b53a2d;
-  --border: #d5d5ca;
-  --input: #c9cbbf;
-  --ring: #cf5a29;
-  --chart-1: #d85b28;
-  --chart-2: #568c5a;
-  --chart-3: #d3a139;
-  --chart-4: #477d9e;
-  --chart-5: #7f7168;
+/* .light-scope pins a subtree to the light palette (the marketing page is always light). */
+:root,
+.light-scope {
+  --brand: #533afd;
+  --brand-deep: #4329e0;
+  --success: #0e7c4f;
+  --warning: #9a5b00;
+
+  --background: #ffffff;
+  --foreground: #061b31;
+  --card: #ffffff;
+  --card-foreground: #061b31;
+  --popover: #ffffff;
+  --popover-foreground: #061b31;
+  --primary: #533afd;
+  --primary-foreground: #ffffff;
+  --secondary: #f6f9fc;
+  --secondary-foreground: #061b31;
+  --muted: #f6f9fc;
+  --muted-foreground: #50617a;
+  --accent: #eef2f8;
+  --accent-foreground: #061b31;
+  --destructive: #c4213f;
+  --border: #e5edf5;
+  --input: #c9d4e1;
+  --ring: #533afd;
+  --chart-1: #533afd;
+  --chart-2: #0e8a5f;
+  --chart-3: #b7791f;
+  --chart-4: #0a7bba;
+  --chart-5: #64748d;
+  /* Soft, generous corners: cards land at 14–16px, inputs at 12px. */
+  /* Corner scale (Tailwind steps derive from this):
+       rounded-sm 4px  controls: buttons, inputs, selects, tabs, nav items, badges
+       rounded-md 6px  insets inside a card: code blocks, icon tiles, alerts
+       rounded-lg 8px  containers: cards, panels, lists, empty states
+       rounded-full    true circles only: avatars, dots, bars, glows
+     No shadows anywhere: surfaces are separated by hairline borders and background tone. */
   --radius: 0.5rem;
-  --sidebar: #191c19;
-  --sidebar-foreground: #f4f3ed;
-  --sidebar-primary: #ed6a32;
-  --sidebar-primary-foreground: #17120f;
-  --sidebar-accent: #292d27;
-  --sidebar-accent-foreground: #fffdf8;
-  --sidebar-border: #343830;
-  --sidebar-ring: #ed6a32;
+  --sidebar: #f8fafd;
+  --sidebar-foreground: #061b31;
+  --sidebar-primary: #533afd;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eceffd;
+  --sidebar-accent-foreground: #061b31;
+  --sidebar-border: #e5edf5;
+  --sidebar-ring: #533afd;
+}
+
+.light-scope {
+  color-scheme: light;
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 .dark {
-  --background: #121412;
-  --foreground: #f0f1e9;
-  --card: #1a1d1a;
-  --card-foreground: #f0f1e9;
-  --popover: #1a1d1a;
-  --popover-foreground: #f0f1e9;
-  --primary: #ed7945;
-  --primary-foreground: #21120b;
-  --secondary: #272b25;
-  --secondary-foreground: #f0f1e9;
-  --muted: #242824;
-  --muted-foreground: #a3aa9e;
-  --accent: #2a2f28;
-  --accent-foreground: #f5f6ef;
-  --destructive: #ef7c6c;
-  --border: #343a32;
-  --input: #41483e;
-  --ring: #ed7945;
-  --chart-1: #ed7945;
-  --chart-2: #91bd7d;
-  --chart-3: #dfb55d;
-  --chart-4: #75a9c5;
-  --chart-5: #b0a398;
-  --sidebar: #0e100e;
-  --sidebar-foreground: #f0f1e9;
-  --sidebar-primary: #ed7945;
-  --sidebar-primary-foreground: #21120b;
-  --sidebar-accent: #242924;
-  --sidebar-accent-foreground: #f7f8f1;
-  --sidebar-border: #2c322b;
-  --sidebar-ring: #ed7945;
-  --color-success: #91bd7d;
-  --color-warning: #dfb55d;
+  --brand: #a99eff;
+  --brand-deep: #a99eff;
+  --success: #5fd3a0;
+  --warning: #e8b45c;
+
+  --background: #071b30;
+  --foreground: #f6f9fc;
+  --card: #0c2440;
+  --card-foreground: #f6f9fc;
+  --popover: #0c2440;
+  --popover-foreground: #f6f9fc;
+  --primary: #5e4bff;
+  --primary-foreground: #ffffff;
+  --secondary: #12304f;
+  --secondary-foreground: #f6f9fc;
+  --muted: #0f2a49;
+  --muted-foreground: #9fb0c6;
+  --accent: #143456;
+  --accent-foreground: #f6f9fc;
+  --destructive: #ff7a90;
+  --border: #1b3858;
+  --input: #2a4a6e;
+  --ring: #a99eff;
+  --chart-1: #a99eff;
+  --chart-2: #5fd3a0;
+  --chart-3: #e8b45c;
+  --chart-4: #6cc4f5;
+  --chart-5: #9fb0c6;
+  --sidebar: #051628;
+  --sidebar-foreground: #f6f9fc;
+  --sidebar-primary: #a99eff;
+  --sidebar-primary-foreground: #061b31;
+  --sidebar-accent: #102b4a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #16314f;
+  --sidebar-ring: #a99eff;
+}
+
+/*
+ * App theme: near-black, quiet and exact. Applied to <html> (and the app root) only while a
+ * signed-in page is open, so the landing and auth pages keep their light palette. Hierarchy
+ * comes from brightness: #f7f8f8 for what matters, #8a8f98 for support, #62666d for the rest.
+ * No brand colour in the chrome; colour is reserved for status dots and data.
+ */
+html.app-theme,
+.app-theme {
+  color-scheme: dark;
+
+  --brand: #e5e5e6;
+  --brand-deep: #f7f8f8;
+  --success: #4cb782;
+  --warning: #f2c94c;
+  --text-tertiary: #62666d;
+
+  --background: #08090a;
+  --foreground: #f7f8f8;
+  --card: #101112;
+  --card-foreground: #f7f8f8;
+  --popover: #161718;
+  --popover-foreground: #f7f8f8;
+  --primary: #e5e5e6;
+  --primary-foreground: #08090a;
+  --secondary: #161718;
+  --secondary-foreground: #f7f8f8;
+  --muted: #161718;
+  --muted-foreground: #8a8f98;
+  --accent: rgb(255 255 255 / 0.05);
+  --accent-foreground: #f7f8f8;
+  --destructive: #eb5757;
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.1);
+  --ring: #d0d6e0;
+  --chart-1: #d0d6e0;
+  --chart-2: #4cb782;
+  --chart-3: #f2c94c;
+  --chart-4: #4ea7fc;
+  --chart-5: #8a8f98;
+  /* cards 12px, insets 10px, controls 8px */
+  --radius: 0.75rem;
+
+  --sidebar: #08090a;
+  --sidebar-foreground: #f7f8f8;
+  --sidebar-primary: #e5e5e6;
+  --sidebar-primary-foreground: #08090a;
+  --sidebar-accent: rgb(255 255 255 / 0.05);
+  --sidebar-accent-foreground: #f7f8f8;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+  --sidebar-ring: #d0d6e0;
+}
+
+html.app-theme {
+  background-color: #08090a;
+}
+
+/* Inter at 510 for every heading, tighter tracking for large display type. */
+.app-theme :is(h1, h2, h3) {
+  font-weight: 510;
+}
+.app-theme .display-tight {
+  font-weight: 510;
+  letter-spacing: -0.022em;
+  line-height: 1;
+}
+
+/* Monospace (JetBrains Mono) only for IDs, code and tiny eyebrow labels. */
+.app-theme :is(.font-mono, code, kbd, pre, samp) {
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Eyebrow labels: tiny uppercase mono in the tertiary grey. */
+.app-theme .label-caps {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Page content fades in and rises 8px on load, staggered by 80ms. */
+@keyframes app-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-theme .app-rise > * > * {
+    animation: app-rise 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .app-theme .app-rise > * > *:nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .app-theme .app-rise > * > *:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .app-theme .app-rise > * > *:nth-child(n + 4) {
+    animation-delay: 240ms;
+  }
+}
+
+/* Small, understated controls on desktop (phones keep 44px touch targets). */
+@media (min-width: 640px) {
+  .app-theme [data-slot="button"]:is([data-size="default"], [data-size="lg"]) {
+    height: 2.25rem;
+  }
+  .app-theme [data-slot="button"]:is([data-size="sm"], [data-size="xs"]) {
+    height: 2rem;
+  }
+  .app-theme [data-slot="button"]:is([data-size="icon"], [data-size="icon-sm"]) {
+    width: 2rem;
+    height: 2rem;
+  }
+  .app-theme [data-slot="input"],
+  .app-theme .field-select {
+    height: 2.25rem;
+  }
+}
+
+/* Hover states are brightness shifts, 150ms. */
+.app-theme :is(a, button) {
+  transition-duration: 150ms;
 }
 
 @layer base {
@@ -107,7 +275,13 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-brand) 30%, transparent);
+    background: color-mix(in srgb, var(--color-violet) 22%, transparent);
+  }
+
+  body {
+    font-feature-settings:
+      "ss01" on,
+      "cv11" on;
   }
 
   html {
@@ -127,7 +301,7 @@
   }
 
   select {
-    @apply h-11 w-full cursor-pointer rounded-md border border-input bg-card px-3 text-sm shadow-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply h-11 w-full cursor-pointer rounded-sm border border-input bg-card px-3 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   input[type="checkbox"] {
@@ -137,30 +311,73 @@
 
 @utility hairline {
   border-width: 1px;
-  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-color: var(--border);
 }
 
+/* Small section labels: quiet sans, medium weight, no shouting. */
 @utility label-caps {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  line-height: 1.25;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
   color: var(--muted-foreground);
 }
 
 @utility surface-panel {
-  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(20 24 18 / 0.03);
 }
 
 @utility form-panel {
-  border: 1px solid color-mix(in srgb, var(--brand, #ed6a32) 22%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--border));
   border-radius: var(--radius);
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(20 24 18 / 0.03);
+}
+
+/* Native <select>, styled to match the shared Input. */
+@utility field-select {
+  height: 2.75rem;
+  width: 100%;
+  border: 1px solid var(--input);
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--card);
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
+  &:focus-visible {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 2px color-mix(in oklch, var(--ring) 35%, transparent);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+/* Large display headings: regular weight, very tight tracking. */
+@utility display-tight {
+  font-weight: 450;
+  letter-spacing: -0.055em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+/* Index numerals: 01, 02 … */
+@utility num {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: 0;
+}
+
+/* Two-tone statement: navy lead sentence flowing into slate explanation. */
+@utility statement {
+  font-weight: 350;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
 }
 
 .skip-link {
@@ -169,12 +386,12 @@
   left: 0.75rem;
   z-index: 100;
   transform: translateY(-200%);
-  border-radius: var(--radius);
-  background: var(--paper, #fcfbf7);
-  color: var(--ink, #121412);
+  border-radius: 4px;
+  background: #533afd;
+  color: #ffffff;
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   transition: transform 160ms ease;
 }
 
@@ -242,6 +459,160 @@
   animation: ascii-orbit-pulse 5.2s ease-in-out infinite;
 }
 
+/* ---------------------------------------------------------------------------------------------
+   Silk ribbon fallback (no WebGL): the same palette as a slow-shifting diagonal gradient.
+   --------------------------------------------------------------------------------------------- */
+.silk-fallback {
+  background:
+    linear-gradient(
+      118deg,
+      transparent 40%,
+      rgb(255 255 255 / 0.55) 55.5%,
+      transparent 57%,
+      transparent 100%
+    ),
+    linear-gradient(
+      118deg,
+      transparent 34%,
+      #fd9716 42%,
+      #fd7147 49%,
+      #fe87e7 57%,
+      #8163ff 66%,
+      #b0d5ff 74%,
+      transparent 82%
+    );
+  background-size: 130% 130%;
+  filter: blur(6px);
+  mask-image: linear-gradient(to bottom, black 60%, transparent);
+  animation: silk-shift 16s ease-in-out infinite alternate;
+}
+
+.silk-fallback-panel {
+  background-size: 150% 150%;
+}
+
+@keyframes silk-shift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 30%;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Ruled layout: a centred 1080px column with full-height vertical guide lines.
+   --------------------------------------------------------------------------------------------- */
+.guide-rails {
+  pointer-events: none;
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: min(1080px, calc(100% - 2.5rem));
+  transform: translateX(-50%);
+  border-inline: 1px solid var(--color-mist);
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Scroll reveal: children animate once their [data-inview] ancestor enters the viewport.
+   Content is fully visible without JavaScript; the hidden state only applies once JS opts in.
+   --------------------------------------------------------------------------------------------- */
+[data-inview="false"] .reveal-rise {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.reveal-rise {
+  transition:
+    opacity 600ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    transform 600ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+
+[data-inview="false"] .reveal-fill {
+  transform: scaleX(0);
+}
+
+.reveal-fill {
+  transform-origin: left center;
+  transition: transform 1100ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition-delay: calc(180ms + var(--i, 0) * 110ms);
+}
+
+[data-inview="false"] .reveal-grow {
+  transform: scaleY(0.08);
+}
+
+.reveal-grow {
+  transform-origin: bottom center;
+  transition: transform 900ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition-delay: calc(120ms + var(--i, 0) * 60ms);
+}
+
+/* Blur-fade reveal for whole blocks. */
+[data-inview="false"] .reveal-blur,
+[data-inview="false"].reveal-blur {
+  opacity: 0;
+  filter: blur(10px);
+  transform: translateY(14px);
+}
+
+.reveal-blur {
+  transition:
+    opacity 900ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    filter 900ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    transform 900ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  transition-delay: calc(var(--i, 0) * 110ms);
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Manifesto: words fill from muted to ink as the paragraph scrolls through its sticky hold.
+   The muted colour still clears 3:1 against white (WCAG AA for large text).
+   --------------------------------------------------------------------------------------------- */
+.fill-word {
+  color: #7d8ba2;
+  transition: color 260ms ease;
+}
+
+.fill-word[data-on] {
+  color: var(--color-navy);
+}
+
+.manifesto-track {
+  height: 170svh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .silk-fallback {
+    animation: none;
+  }
+
+  [data-inview="false"] .reveal-rise,
+  [data-inview="false"] .reveal-fill,
+  [data-inview="false"] .reveal-grow,
+  [data-inview="false"] .reveal-blur,
+  [data-inview="false"].reveal-blur {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+
+  /* No scroll-driven fill: show the manifesto fully inked, at its natural height. */
+  .fill-word {
+    color: var(--color-navy);
+  }
+
+  .manifesto-track {
+    height: auto;
+  }
+
+  .manifesto-track > * {
+    position: static !important;
+    height: auto !important;
+    padding-block: 7rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -265,4 +636,9 @@
   .ascii-orbit-ring {
     opacity: var(--ascii-bright);
   }
+}
+
+/* Toasts follow the no-shadow rule too: a hairline border separates them from the page. */
+[data-sonner-toast] {
+  box-shadow: none !important;
 }

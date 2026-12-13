@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="44" fill="#12141c"/>
-  <path fill="#e9652b" fillRule="evenodd" d="M96 22 170 65v62l-74 43-74-43V65l74-43ZM65 66v60h15v-24h32v24h15V66h-15v24H80V66H65Z" clipRule="evenodd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 60 60">
+  <defs>
+    <linearGradient id="silk" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#fd9716"/>
+      <stop offset="0.38" stop-color="#fd7147"/>
+      <stop offset="0.68" stop-color="#fe87e7"/>
+      <stop offset="1" stop-color="#533afd"/>
+    </linearGradient>
+    <mask id="stripes" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <rect width="64" height="64" fill="#fff"/>
+      <path d="M6 42.5 32 29 58 42.5M6 54 32 40.5 58 54" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <path fill="url(#silk)" mask="url(#stripes)" d="M32 3.5c9.6 11 20 23.3 20 37.6C52 52 43.2 60.5 32 60.5S12 52 12 41.1C12 26.8 22.4 14.5 32 3.5Z"/>
 </svg>

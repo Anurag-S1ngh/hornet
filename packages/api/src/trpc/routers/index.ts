@@ -2,6 +2,7 @@ import { router } from "../init";
 import { agentsRouter } from "./agents";
 import { apiKeysRouter } from "./api-keys";
 import { authRouter } from "./auth";
+import { dashboardRouter } from "./dashboard";
 import { datasetsRouter } from "./datasets";
 import { evaluatorKindsRouter } from "./evaluator-kinds";
 import { evaluatorsRouter } from "./evaluators";
@@ -14,6 +15,7 @@ import { workspacesRouter } from "./workspaces";
 export const appRouter = router({
   healthCheck,
   auth: authRouter,
+  dashboard: dashboardRouter,
   workspaces: workspacesRouter,
   members: membersRouter,
   projects: projectsRouter,

@@ -12,7 +12,6 @@ export default async function ResetPasswordPage({
 
   return (
     <AuthShell
-      eyebrow="Account recovery"
       title="Choose a new password."
       description="Setting a new password signs you out everywhere, so anyone using your old one loses access."
       footer={

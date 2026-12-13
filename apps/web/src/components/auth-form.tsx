@@ -3,12 +3,12 @@
 import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useTRPC } from "@/utils/trpc";
@@ -36,6 +36,15 @@ export default function AuthForm({ mode, next }: AuthFormProps) {
   const signup = useMutation(trpc.auth.signup.mutationOptions());
   const mutation = mode === "login" ? login : signup;
   const isSignup = mode === "signup";
+
+  // Already signed in (an old tab, a bookmark, a stale link): skip the form.
+  const session = useQuery(trpc.auth.session.queryOptions());
+  const signedIn = Boolean(session.data);
+  useEffect(() => {
+    if (signedIn && !mutation.isPending) {
+      router.replace((next ?? "/dashboard") as Route);
+    }
+  }, [signedIn, mutation.isPending, next, router]);
 
   function handleSuccess(result: AuthResult) {
     // Seed the session before navigation so a cached logged-out response cannot

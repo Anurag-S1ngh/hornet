@@ -50,6 +50,12 @@ export function ConfirmDelete({
     <Button
       variant={label ? "outline" : "ghost"}
       size={label ? "sm" : "icon-sm"}
+      className={
+        // a labelled delete reads as destructive at rest, not as another brand-coloured action
+        label
+          ? "border-destructive/25 text-destructive hover:border-destructive/45 hover:bg-destructive/[0.06] aria-expanded:border-destructive/45"
+          : "hover:bg-destructive/10 hover:text-destructive"
+      }
       aria-label={`Delete ${name}`}
       title={`Delete ${name}`}
       onClick={() => setConfirming(true)}

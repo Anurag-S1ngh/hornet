@@ -4,18 +4,20 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, FolderGit2, Pencil, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, FolderGit2, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { EditDetailsForm } from "@/components/edit-details";
+import { InlineEdit } from "@/components/inline-edit";
 import { MembersPanel } from "@/components/members-panel";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useListFilter, ListFilter } from "@/components/list-filter";
+import { useHashAction } from "@/lib/use-hash-action";
 import { useTRPC } from "@/utils/trpc";
+import { formatDate } from "@/lib/format";
 
 export default function WorkspacePage() {
   const params = useParams<{ id: string }>();
@@ -27,7 +29,7 @@ export default function WorkspacePage() {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [editing, setEditing] = useState(false);
+  useHashAction("#new-project", () => setShowForm(true));
 
   const workspace = useQuery(trpc.workspaces.get.queryOptions({ id: workspaceId }));
   const projects = useQuery(trpc.projects.list.queryOptions({ workspaceId }));
@@ -36,13 +38,11 @@ export default function WorkspacePage() {
   const deleteWorkspace = useMutation(trpc.workspaces.delete.mutationOptions());
   const updateWorkspace = useMutation(trpc.workspaces.update.mutationOptions());
 
-  function handleSaveWorkspace(changes: { name?: string; description?: string | null }) {
-    updateWorkspace.mutate(
+  function saveWorkspace(changes: { name?: string; description?: string | null }) {
+    return updateWorkspace.mutateAsync(
       { id: workspaceId, ...changes },
       {
         onSuccess: () => {
-          toast.success("Workspace updated");
-          setEditing(false);
           void queryClient.invalidateQueries({ queryKey: trpc.workspaces.get.queryKey() });
           void queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
         },
@@ -145,48 +145,50 @@ export default function WorkspacePage() {
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           All workspaces
         </Link>
-        {editing ? (
-          <div className="form-panel mt-6 p-5 sm:p-6">
-            <EditDetailsForm
-              id="workspace-edit"
-              initial={workspace.data}
-              pending={updateWorkspace.isPending}
-              onSave={handleSaveWorkspace}
-              onCancel={() => setEditing(false)}
-            />
-          </div>
-        ) : (
-          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="min-w-0">
-              <p className="label-caps text-brand-deep dark:text-brand">
-                {workspace.data.role} workspace
-              </p>
-              <h1 className="mt-3 break-words font-display text-5xl font-semibold leading-[0.98] tracking-[-0.055em] sm:text-6xl">
-                {workspace.data.name}
-              </h1>
-              <p className="mt-4 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
-                {workspace.data.description ??
-                  "A shared home for your projects and evaluation assets."}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
+        <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="label-caps text-brand-deep dark:text-brand">
+              {workspace.data.role} workspace
+            </p>
+            <h1 className="mt-3 break-words display-tight font-display text-[2.5rem] sm:text-[3.25rem]">
               {canWrite ? (
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                  <Pencil data-icon="inline-start" aria-hidden="true" />
-                  Edit details
-                </Button>
-              ) : null}
-              {canDelete ? (
-                <ConfirmDelete
-                  name={workspace.data.name}
-                  label="Delete workspace"
-                  onConfirm={handleDeleteWorkspace}
-                  pending={deleteWorkspace.isPending}
+                <InlineEdit
+                  label="Workspace name"
+                  value={workspace.data.name}
+                  minLength={2}
+                  maxLength={80}
+                  onSave={(next) => saveWorkspace({ name: next })}
                 />
-              ) : null}
-            </div>
+              ) : (
+                workspace.data.name
+              )}
+            </h1>
+            <p className="mt-3 max-w-2xl break-words text-sm leading-6 text-muted-foreground">
+              {canWrite ? (
+                <InlineEdit
+                  label="Workspace description"
+                  value={workspace.data.description ?? ""}
+                  placeholder="Add a description"
+                  maxLength={500}
+                  onSave={(next) => saveWorkspace({ description: next || null })}
+                />
+              ) : (
+                (workspace.data.description ??
+                "A shared home for your projects and evaluation assets.")
+              )}
+            </p>
           </div>
-        )}
+          {canDelete ? (
+            <div className="flex shrink-0 items-center gap-2">
+              <ConfirmDelete
+                name={workspace.data.name}
+                label="Delete workspace"
+                onConfirm={handleDeleteWorkspace}
+                pending={deleteWorkspace.isPending}
+              />
+            </div>
+          ) : null}
+        </div>
         {deleteWorkspace.error ? (
           <p role="alert" className="mt-4 text-sm text-destructive">
             {deleteWorkspace.error.message}
@@ -294,7 +296,7 @@ export default function WorkspacePage() {
               {filter.filtered.map((project) => (
                 <li
                   key={project.id}
-                  className="group flex items-center gap-3 rounded-lg border border-foreground/8 bg-card p-4 transition-colors hover:border-brand/30 sm:gap-4 sm:px-5"
+                  className="group flex items-center gap-3 surface-panel p-4 transition-colors hover:border-brand/30 sm:gap-4 sm:px-5"
                 >
                   <Link
                     href={`/p/${project.id}`}
@@ -304,23 +306,19 @@ export default function WorkspacePage() {
                       <FolderGit2 className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
+                      <p className="break-words font-display text-lg font-medium tracking-[-0.01em]">
                         {project.name}
                       </p>
                       <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
                         {project.description ?? "Datasets, agents, evaluators, and experiments."}
                       </p>
                       <p className="mt-2 font-mono text-[0.65rem] text-muted-foreground md:hidden">
-                        Created {new Date(project.createdAt).toLocaleDateString()}
+                        Created {formatDate(project.createdAt)}
                       </p>
                     </div>
                   </Link>
                   <span className="hidden shrink-0 font-mono text-xs text-muted-foreground md:block">
-                    {new Date(project.createdAt).toLocaleDateString(undefined, {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
+                    {formatDate(project.createdAt)}
                   </span>
                   <Link
                     href={`/p/${project.id}`}

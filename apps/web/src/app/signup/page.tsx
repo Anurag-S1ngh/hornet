@@ -14,7 +14,6 @@ export default async function SignupPage({
 
   return (
     <AuthShell
-      eyebrow="Start your evaluation loop"
       title="Build agents with receipts."
       description="Create your account and set up a reproducible foundation for every agent change you ship."
       footer={

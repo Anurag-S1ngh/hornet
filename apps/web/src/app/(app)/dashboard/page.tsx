@@ -4,69 +4,143 @@ import { Button } from "@hornet/ui/components/button";
 import { Input } from "@hornet/ui/components/input";
 import { Label } from "@hornet/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, FolderKanban, KeyRound, Plus, UsersRound, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, FlaskConical, Plus, X } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DotChart } from "@/components/dot-matrix";
-import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
-import { useListFilter, ListFilter } from "@/components/list-filter";
+import { StatusBadge } from "@/components/status-badge";
+import { QueryError } from "@/components/ui-states";
+import { useHashAction } from "@/lib/use-hash-action";
 import { useTRPC } from "@/utils/trpc";
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const BUCKETS = 12;
+const CHART_DAYS = 14;
 
-function weeklyBuckets(dates: string[]) {
-  const now = Date.now();
-  const start = now - BUCKETS * WEEK_MS;
-  const buckets = Array.from({ length: BUCKETS }, () => 0);
+const percent = (value: number) => `${Math.round(value * 100)}%`;
 
-  for (const iso of dates) {
-    const time = new Date(iso).getTime();
-    if (Number.isNaN(time) || time < start || time > now) continue;
-    const index = Math.min(BUCKETS - 1, Math.floor((time - start) / WEEK_MS));
-    buckets[index] += 1;
+const dayLabel = (date: string, style: "short" | "long" = "short") =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    ...(style === "long" ? { weekday: "short" } : {}),
+  });
+
+function timeAgo(iso: string) {
+  const seconds = (new Date(iso).getTime() - Date.now()) / 1000;
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+    ["day", 86_400],
+    ["hour", 3_600],
+    ["minute", 60],
+  ];
+  for (const [unit, size] of steps) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
   }
-
-  return buckets;
+  return "just now";
 }
 
-function StatBlock({
-  label,
-  value,
-  values,
-  tone,
-  icon: Icon,
-  loading,
+/** "+3 vs previous 14 days", coloured by direction; neutral when there is nothing to compare. */
+function Delta({ value, suffix, label }: { value: number | null; suffix?: string; label: string }) {
+  if (value === null || value === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {value === 0 ? `No change ${label}` : `Nothing to compare ${label}`}
+      </p>
+    );
+  }
+  const up = value > 0;
+  const Icon = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+      <span
+        className={`inline-flex items-center gap-0.5 font-medium ${up ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}
+      >
+        <Icon className="size-3.5" aria-hidden="true" />
+        {up ? "+" : "−"}
+        {Math.abs(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}
+        {suffix}
+      </span>
+      {label}
+    </p>
+  );
+}
+
+function Panel({
+  title,
+  action,
+  className = "",
+  children,
 }: {
-  label: string;
-  value: number;
-  values: number[];
-  tone: "blue" | "amber" | "violet";
-  icon: typeof FolderKanban;
-  loading: boolean;
+  title: string;
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="surface-panel relative overflow-hidden p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="label-caps">{label}</p>
-          {loading ? (
-            <div className="mt-4 h-9 w-16 animate-pulse rounded bg-muted" aria-hidden="true" />
-          ) : (
-            <p className="mt-3 text-4xl font-medium tracking-[-0.045em] tabular-nums">{value}</p>
-          )}
-        </div>
-        <span className="grid size-9 place-items-center rounded-md border border-foreground/8 bg-muted/50 text-muted-foreground">
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
+    <section className={`surface-panel flex flex-col p-5 sm:p-6 ${className}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium text-foreground">{title}</h2>
+        {action}
       </div>
-      <div className="mt-5 flex items-end justify-between gap-4">
-        <p className="text-xs text-muted-foreground">Last 12 weeks</p>
-        <div className="h-10 w-28" aria-hidden="true">
-          <DotChart values={values} tone={tone} />
-        </div>
+      {children}
+    </section>
+  );
+}
+
+function Placeholder({ className }: { className: string }) {
+  return (
+    <span className={`block animate-pulse rounded-sm bg-muted ${className}`} aria-hidden="true" />
+  );
+}
+
+function RunsChart({ days }: { days: { date: string; completed: number; failed: number }[] }) {
+  const max = Math.max(1, ...days.map((day) => day.completed + day.failed));
+  const empty = days.every((day) => day.completed + day.failed === 0);
+  return (
+    <div className="flex flex-1 flex-col">
+      <div
+        className="relative flex min-h-44 flex-1 items-end gap-1.5 sm:gap-2"
+        role="img"
+        aria-label={empty ? "No finished runs in this period" : "Runs per day"}
+      >
+        {empty ? (
+          <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-sm text-muted-foreground">
+            No finished runs yet. They’ll appear here day by day.
+          </p>
+        ) : null}
+        {days.map((day) => {
+          const total = day.completed + day.failed;
+          return (
+            <div
+              key={day.date}
+              className="group relative flex h-full flex-1 flex-col justify-end"
+              title={`${dayLabel(day.date, "long")}: ${day.completed} completed, ${day.failed} failed`}
+            >
+              {total === 0 ? (
+                <span className="h-1 rounded-sm bg-muted" />
+              ) : (
+                <span
+                  className="flex flex-col overflow-hidden rounded-sm"
+                  style={{ height: `${Math.max(6, (total / max) * 100)}%` }}
+                >
+                  {day.failed > 0 ? (
+                    <span className="bg-red-400/80" style={{ flexGrow: day.failed }} />
+                  ) : null}
+                  {day.completed > 0 ? (
+                    <span className="bg-brand" style={{ flexGrow: day.completed }} />
+                  ) : null}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex justify-between text-[0.6875rem] text-muted-foreground tabular-nums">
+        <span>{dayLabel(days[0]?.date ?? "")}</span>
+        <span>{dayLabel(days[Math.floor(days.length / 2)]?.date ?? "")}</span>
+        <span>Today</span>
       </div>
     </div>
   );
@@ -78,15 +152,25 @@ export default function DashboardPage() {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  useHashAction("#new-workspace", () => setShowForm(true));
 
+  const session = useQuery(trpc.auth.session.queryOptions());
+  const overview = useQuery(trpc.dashboard.overview.queryOptions());
   const workspaces = useQuery(trpc.workspaces.list.queryOptions());
   const createWorkspace = useMutation(trpc.workspaces.create.mutationOptions());
 
-  const items = workspaces.data ?? [];
-  const filter = useListFilter(items, (workspace) => workspace.name);
-  const owned = items.filter((workspace) => workspace.role === "owner");
-  const shared = items.filter((workspace) => workspace.role !== "owner");
-  const created = weeklyBuckets(items.map((workspace) => workspace.createdAt));
+  const data = overview.data;
+  const loading = overview.isLoading;
+  const days = data?.runsByDay ?? [];
+  const thisPeriod = days.slice(-CHART_DAYS);
+  const lastPeriod = days.slice(0, -CHART_DAYS);
+  const sum = (list: typeof days) => list.reduce((n, day) => n + day.completed + day.failed, 0);
+  const runs = sum(thisPeriod);
+  const failedRuns = thisPeriod.reduce((n, day) => n + day.failed, 0);
+  const pass = data?.passRate;
+  const passDelta =
+    pass?.current != null && pass.previous != null ? (pass.current - pass.previous) * 100 : null;
+  const firstName = session.data?.name.trim().split(/\s+/)[0];
 
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,6 +183,7 @@ export default function DashboardPage() {
           setDescription("");
           setShowForm(false);
           void queryClient.invalidateQueries({ queryKey: trpc.workspaces.list.queryKey() });
+          void queryClient.invalidateQueries({ queryKey: trpc.dashboard.overview.queryKey() });
         },
         onError: (error) => toast.error(error.message),
       },
@@ -106,21 +191,18 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-10">
-      <section className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-6">
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="label-caps text-brand-deep dark:text-brand">Your evaluation HQ</p>
-          <h1 className="mt-3 font-display text-5xl font-semibold leading-[0.95] tracking-[-0.055em] sm:text-6xl">
-            Workspaces
+          <h1 className="display-tight font-display text-[2.25rem] sm:text-[2.75rem]">
+            {firstName ? `Welcome back, ${firstName}` : "Overview"}
           </h1>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-            Bring projects, datasets, agents, and experiments together. Everyone in a workspace
-            shares the same source of truth.
+          <p className="mt-2 text-sm text-muted-foreground">
+            How your agents are doing across every workspace you belong to.
           </p>
         </div>
         <Button
           variant={showForm ? "outline" : "default"}
-          size="lg"
           onClick={() => setShowForm((open) => !open)}
           aria-expanded={showForm}
           aria-controls="workspace-create-form"
@@ -128,34 +210,7 @@ export default function DashboardPage() {
           {showForm ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
           {showForm ? "Close form" : "New workspace"}
         </Button>
-      </section>
-
-      <section aria-label="Workspace statistics" className="grid gap-3 sm:grid-cols-3">
-        <StatBlock
-          label="All workspaces"
-          value={items.length}
-          values={created}
-          tone="blue"
-          icon={FolderKanban}
-          loading={workspaces.isLoading}
-        />
-        <StatBlock
-          label="Owned by you"
-          value={owned.length}
-          values={weeklyBuckets(owned.map((workspace) => workspace.createdAt))}
-          tone="amber"
-          icon={KeyRound}
-          loading={workspaces.isLoading}
-        />
-        <StatBlock
-          label="Shared with you"
-          value={shared.length}
-          values={weeklyBuckets(shared.map((workspace) => workspace.createdAt))}
-          tone="violet"
-          icon={UsersRound}
-          loading={workspaces.isLoading}
-        />
-      </section>
+      </header>
 
       {showForm ? (
         <form
@@ -191,94 +246,214 @@ export default function DashboardPage() {
           <Button type="submit" disabled={createWorkspace.isPending || name.trim().length < 2}>
             {createWorkspace.isPending ? "Creating…" : "Create workspace"}
           </Button>
-          {createWorkspace.error ? (
-            <p role="alert" className="text-sm text-destructive lg:col-span-3">
-              {createWorkspace.error.message}
-            </p>
-          ) : null}
         </form>
       ) : null}
 
-      <section aria-labelledby="all-workspaces-title">
-        <SectionHeading
-          id="all-workspaces-title"
-          title="All workspaces"
-          count={workspaces.data ? items.length : undefined}
+      {overview.isError ? (
+        <QueryError
+          error={overview.error}
+          onRetry={() => void overview.refetch()}
+          pending={overview.isRefetching}
         />
-        {workspaces.isLoading ? (
-          <ListSkeleton label="Loading workspaces" />
-        ) : workspaces.isError ? (
-          <QueryError
-            error={workspaces.error}
-            onRetry={() => void workspaces.refetch()}
-            pending={workspaces.isRefetching}
-          />
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={FolderKanban}
-            title="Create your home base"
-            description="Start with a workspace, then add a project to organize your first evaluation."
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-3">
+          {/* Runs over time */}
+          <Panel
+            title="Experiment runs"
+            className="lg:col-span-2"
             action={
-              <Button size="lg" onClick={() => setShowForm(true)}>
-                <Plus data-icon="inline-start" />
-                New workspace
-              </Button>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-brand" aria-hidden="true" />
+                  Completed
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-red-400/80" aria-hidden="true" />
+                  Failed
+                </span>
+              </div>
             }
-          />
-        ) : (
-          <>
-            {filter.enabled ? (
-              <ListFilter
-                label="Search workspaces"
-                query={filter.query}
-                onChange={filter.setQuery}
-                shown={filter.filtered.length}
-                total={items.length}
-              />
-            ) : null}
-            <ul className="mt-6 space-y-2">
-              {filter.filtered.map((workspace) => (
-                <li key={workspace.id}>
-                  <Link
-                    href={`/w/${workspace.id}`}
-                    className="group flex items-center gap-4 rounded-lg border border-foreground/8 bg-card p-4 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-brand/35 hover:bg-accent/35 sm:px-5"
-                  >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-md border border-foreground/8 bg-muted/55 font-mono text-sm text-muted-foreground transition-colors group-hover:border-brand/20 group-hover:bg-brand/8 group-hover:text-brand-deep dark:group-hover:text-brand">
-                      {workspace.name.charAt(0).toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="break-words font-display text-lg font-semibold tracking-[-0.025em]">
-                          {workspace.name}
+          >
+            <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-1">
+              {loading ? (
+                <Placeholder className="h-10 w-20" />
+              ) : (
+                <p className="text-[2.75rem] leading-none font-medium tracking-[-0.04em] tabular-nums">
+                  {runs}
+                </p>
+              )}
+              <div className="pb-1">
+                <p className="text-sm text-muted-foreground">
+                  finished in the last {CHART_DAYS} days
+                  {failedRuns > 0 ? ` · ${failedRuns} failed` : ""}
+                </p>
+                {loading ? null : (
+                  <Delta value={runs - sum(lastPeriod)} label={`vs previous ${CHART_DAYS} days`} />
+                )}
+              </div>
+            </div>
+            <div className="mt-6 flex flex-1 flex-col">
+              {loading ? (
+                <Placeholder className="min-h-44 w-full flex-1" />
+              ) : (
+                <RunsChart days={thisPeriod} />
+              )}
+            </div>
+          </Panel>
+
+          {/* Headline numbers */}
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+            <Panel title="Task pass rate">
+              <p className="mt-3 text-[2rem] leading-none font-medium tracking-[-0.04em] tabular-nums">
+                {loading ? (
+                  <Placeholder className="h-8 w-16" />
+                ) : pass?.current != null ? (
+                  percent(pass.current)
+                ) : (
+                  "—"
+                )}
+              </p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                <div
+                  className="h-full rounded-full bg-brand"
+                  style={{ width: `${Math.round((pass?.current ?? 0) * 100)}%` }}
+                />
+              </div>
+              <div className="mt-3">
+                {loading ? null : pass?.current != null ? (
+                  <Delta value={passDelta} suffix=" pp" label="vs previous 30 days" />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    No scored runs in the last 30 days
+                  </p>
+                )}
+              </div>
+            </Panel>
+            <Panel title="Running now">
+              <p className="mt-3 text-[2rem] leading-none font-medium tracking-[-0.04em] tabular-nums">
+                {loading ? <Placeholder className="h-8 w-10" /> : data?.totals.active}
+              </p>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Queued or in progress, of {data?.totals.experiments ?? 0} experiments in total
+              </p>
+            </Panel>
+            <Panel title="Projects">
+              <p className="mt-3 text-[2rem] leading-none font-medium tracking-[-0.04em] tabular-nums">
+                {loading ? <Placeholder className="h-8 w-10" /> : data?.totals.projects}
+              </p>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Across {data?.totals.workspaces ?? 0} workspace
+                {data?.totals.workspaces === 1 ? "" : "s"}
+              </p>
+            </Panel>
+          </div>
+
+          {/* Recent experiments */}
+          <Panel title="Recent experiments" className="lg:col-span-2">
+            {loading ? (
+              <div className="mt-4 space-y-2">
+                {[0, 1, 2].map((row) => (
+                  <Placeholder key={row} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : (data?.recentExperiments.length ?? 0) === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
+                <FlaskConical className="size-5 text-muted-foreground" aria-hidden="true" />
+                <p className="mt-3 text-sm font-medium">No experiments yet</p>
+                <p className="mt-1 max-w-xs text-xs leading-5 text-muted-foreground">
+                  Open a project, add a dataset and an agent, then run your first experiment.
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-3 divide-y divide-border">
+                {data?.recentExperiments.map((experiment) => (
+                  <li key={experiment.id}>
+                    <Link
+                      href={`/p/${experiment.projectId}/experiments/${experiment.id}` as Route}
+                      className="group -mx-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-sm px-2 py-3 transition-colors hover:bg-muted/50 sm:grid-cols-[minmax(0,1fr)_7rem_8rem_5rem]"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {experiment.name}
                         </span>
-                        <span className="rounded-full border border-foreground/8 px-2 py-0.5 font-mono text-[0.625rem] text-muted-foreground uppercase">
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {experiment.projectName} · {experiment.workspaceName}
+                        </span>
+                      </span>
+                      <span className="justify-self-end sm:justify-self-start">
+                        <StatusBadge status={experiment.status} />
+                      </span>
+                      <span className="hidden items-center gap-2 sm:flex">
+                        {experiment.passRate != null ? (
+                          <>
+                            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                              <span
+                                className="block h-full rounded-full bg-brand"
+                                style={{ width: percent(experiment.passRate) }}
+                              />
+                            </span>
+                            <span className="w-9 text-right text-xs tabular-nums">
+                              {percent(experiment.passRate)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Not scored</span>
+                        )}
+                      </span>
+                      <span className="hidden text-right text-xs text-muted-foreground sm:block">
+                        {timeAgo(experiment.createdAt)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          {/* Workspaces */}
+          <Panel
+            title="Workspaces"
+            action={
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {workspaces.data?.length ?? ""}
+              </span>
+            }
+          >
+            {workspaces.isLoading ? (
+              <div className="mt-4 space-y-2">
+                {[0, 1].map((row) => (
+                  <Placeholder key={row} className="h-11 w-full" />
+                ))}
+              </div>
+            ) : (
+              <ul className="mt-3 divide-y divide-border">
+                {workspaces.data?.map((workspace) => (
+                  <li key={workspace.id}>
+                    <Link
+                      href={`/w/${workspace.id}` as Route}
+                      className="group -mx-2 flex items-center gap-3 rounded-sm px-2 py-2.5 transition-colors hover:bg-muted/50"
+                    >
+                      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-xs font-medium text-muted-foreground">
+                        {workspace.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{workspace.name}</span>
+                        <span className="block text-xs text-muted-foreground capitalize">
                           {workspace.role}
                         </span>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground">
-                        {workspace.description ?? "Projects and evaluation assets for your team."}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-4">
-                      <span className="hidden font-mono text-xs text-muted-foreground md:block">
-                        {new Date(workspace.createdAt).toLocaleDateString(undefined, {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
                       </span>
-                      <ArrowUpRight
-                        className="size-4 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand-deep dark:group-hover:text-brand"
+                      <ArrowRight
+                        className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
                         aria-hidden="true"
                       />
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      )}
     </div>
   );
 }

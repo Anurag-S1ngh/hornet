@@ -10,6 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
+import { GradientAvatar } from "@/components/gradient-avatar";
 import { useTRPC } from "@/utils/trpc";
 
 type Role = "owner" | "admin" | "member";
@@ -18,8 +19,7 @@ const ROLE_LABEL: Record<Role, string> = { owner: "Owner", admin: "Admin", membe
 const ROLE_HELP =
   "Owners manage everything, including other owners. Admins manage projects and members. Members view and run evaluations.";
 
-const selectClass =
-  "h-11 rounded-md border border-input bg-card px-3 text-sm shadow-xs outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9";
+const selectClass = "field-select w-auto sm:h-9";
 
 /** Roles the current user may assign; mirrors the API so the UI never offers a forbidden choice. */
 function assignableRoles(myRole: Role): Role[] {
@@ -192,7 +192,7 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
           pending={members.isRefetching}
         />
       ) : (
-        <ul className="mt-6 divide-y divide-foreground/8 rounded-lg border border-foreground/8 bg-card">
+        <ul className="mt-6 divide-y divide-foreground/8 surface-panel">
           {list.map((member) => {
             const isMe = member.userId === me;
             const lastOwner = member.role === "owner" && ownerCount <= 1;
@@ -210,12 +210,7 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
                 className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    className="grid size-9 shrink-0 place-items-center rounded-md bg-muted/60 font-mono text-xs uppercase text-muted-foreground"
-                    aria-hidden="true"
-                  >
-                    {member.name.slice(0, 1)}
-                  </span>
+                  <GradientAvatar className="size-9" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
                       {member.name}
@@ -251,7 +246,7 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
                     </>
                   ) : (
                     <span
-                      className="rounded-full border border-foreground/10 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground"
+                      className="rounded-sm border border-foreground/10 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground"
                       title={lastOwner ? "The last owner can’t be changed or removed" : undefined}
                     >
                       {ROLE_LABEL[member.role]}
@@ -303,7 +298,7 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
       {canManage && (invitations.data ?? []).length > 0 ? (
         <div className="mt-6">
           <p className="label-caps">Pending invitations</p>
-          <ul className="mt-3 divide-y divide-foreground/8 rounded-lg border border-foreground/8 bg-card">
+          <ul className="mt-3 divide-y divide-foreground/8 surface-panel">
             {(invitations.data ?? []).map((invite) => (
               <li
                 key={invite.id}
@@ -317,7 +312,7 @@ export function MembersPanel({ workspaceId, myRole }: { workspaceId: string; myR
                     {invite.expired ? (
                       <span className="text-destructive">expired, invite again to resend</span>
                     ) : (
-                      `expires ${new Date(invite.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                      `expires ${new Date(invite.expiresAt).toLocaleDateString("en-GB", { month: "short", day: "numeric" })}`
                     )}
                   </p>
                 </div>

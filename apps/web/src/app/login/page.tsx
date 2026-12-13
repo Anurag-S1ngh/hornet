@@ -14,7 +14,6 @@ export default async function LoginPage({
 
   return (
     <AuthShell
-      eyebrow="Welcome back"
       title="Return to the evidence."
       description="Sign in to review your experiments, compare agent versions, and keep quality moving in the right direction."
       footer={

@@ -10,7 +10,6 @@ export default async function InvitePage({
 
   return (
     <AuthShell
-      eyebrow="Workspace invitation"
       title="You’re invited."
       description="Join your team’s workspace to share datasets, agents, evaluators, and every experiment result."
       footer={null}

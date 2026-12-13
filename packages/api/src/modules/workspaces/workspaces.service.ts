@@ -51,6 +51,31 @@ export async function createWorkspace(ctx: Context, userId: string, input: Creat
   return toWorkspaceOutput(workspace);
 }
 
+type Db = Context["db"];
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** "Ada's workspace" from "Ada Lovelace"; falls back when the name has no usable first word. */
+function defaultWorkspaceName(userName: string) {
+  const first = userName.trim().split(/\s+/)[0]?.slice(0, 60) ?? "";
+  return first.length > 0 ? `${first}'s workspace` : "My workspace";
+}
+
+/** Creates the workspace a new account starts with. Call inside the signup transaction. */
+export async function createDefaultWorkspace(tx: Tx, user: { id: string; name: string }) {
+  const [created] = await tx
+    .insert(workspacesTable)
+    .values({ name: defaultWorkspaceName(user.name), description: null, createdBy: user.id })
+    .returning({ id: workspacesTable.id });
+
+  if (!created) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to create workspace" });
+  }
+
+  await tx
+    .insert(workspaceMembersTable)
+    .values({ workspaceId: created.id, userId: user.id, role: "owner" });
+}
+
 export async function listWorkspaces(ctx: Context, userId: string) {
   const workspaces = await ctx.db
     .select({ ...workspaceColumns, role: workspaceMembersTable.role })

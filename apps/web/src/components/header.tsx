@@ -7,8 +7,6 @@ import { useRouter } from "next/navigation";
 
 import { useTRPC } from "@/utils/trpc";
 
-import { ModeToggle } from "./mode-toggle";
-
 export default function Header() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -46,7 +44,6 @@ export default function Header() {
               Log out
             </Button>
           ) : null}
-          <ModeToggle />
         </div>
       </div>
       <hr />
