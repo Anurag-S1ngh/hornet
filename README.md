@@ -2,6 +2,8 @@
 
 Hornet measures whether a change to an AI agent made it better or worse. Register your agent as an HTTP endpoint, run it against a versioned dataset of test cases, score every output with evaluators, and compare runs case by case to catch regressions before they ship.
 
+**Watch the 1-minute demo:** [youtu.be/e2gjBo3atfk](https://youtu.be/e2gjBo3atfk)
+
 - **Datasets** are immutable versions of test cases (`input`, optional `expected`), so every run is reproducible.
 - **Agents** are versioned HTTP endpoints. Hornet POSTs each test case and records the output, timing, and usage.
 - **Evaluators** score outputs: exact match, contains, keywords, JSON Schema, LLM judge, or your own HTTP scorer.
