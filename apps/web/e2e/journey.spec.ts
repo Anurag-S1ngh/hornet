@@ -10,7 +10,7 @@ async function signUp(page: Page, name: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("e2e-password-123");
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Workspaces", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Welcome back/, level: 1 })).toBeVisible();
   return email;
 }
 
@@ -24,10 +24,13 @@ async function chooseFirst(page: Page, label: string) {
 
 async function addAgentVersion(page: Page, endpoint: string) {
   await page.getByRole("button", { name: "Versions" }).click();
-  await page.getByRole("button", { name: "New version" }).click();
-  await page.getByLabel("Config (JSON)").fill(JSON.stringify({ endpoint }));
-  await page.getByRole("button", { name: "Create version" }).click();
-  await expect(page.getByText("Version created")).toBeVisible();
+  await page.getByRole("button", { name: "New version", exact: true }).click();
+  // the form starts from the latest version, so later versions only change the endpoint
+  await page.getByLabel("Endpoint URL").fill(endpoint);
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await expect(page.getByText(/Connected · 200/)).toBeVisible();
+  await page.getByRole("button", { name: /^Create v\d+$/ }).click();
+  await expect(page.getByText(/Version \d+ created/)).toBeVisible();
 }
 
 async function runExperiment(
@@ -47,14 +50,9 @@ async function runExperiment(
   const option = versions.locator("option", { hasText: agentVersionLabel });
   await versions.selectOption((await option.getAttribute("value"))!);
   await page.getByRole("checkbox", { name: /exact_match/ }).check();
-  await page.getByRole("button", { name: "Create experiment" }).click();
-
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: new RegExp(name) })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Create and start" }).click();
+  await expect(page.getByText("Experiment started")).toBeVisible();
+  await expect(page).toHaveURL(/\/experiments\/[0-9a-f-]{36}$/);
   await expect(page.getByText("completed", { exact: true }).first()).toBeVisible({
     timeout: 60_000,
   });
@@ -83,15 +81,23 @@ test("evaluate an agent, catch a regression, and compare runs", async ({ page })
   await page.getByRole("button", { name: "New dataset" }).first().click();
   await page.getByLabel("Dataset name").fill("Tickets");
   await page.getByRole("button", { name: "Create dataset" }).click();
-  await page.getByRole("button", { name: "New version" }).click();
+  await page.getByRole("button", { name: "New version", exact: true }).click();
   const cases = ["billing", "bug", "other"].map((intent, i) => ({
     externalId: `case-${i}`,
     input: { text: `ticket ${i}` },
     expected: { intent },
   }));
-  await page.getByLabel("Test cases (JSON array)").fill(JSON.stringify(cases));
-  await expect(page.getByText("3 valid items")).toBeVisible();
-  await page.getByRole("button", { name: "Create immutable version" }).click();
+  await page.getByLabel("Import test cases from a file").setInputFiles({
+    name: "cases.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(cases)),
+  });
+  await expect(page.getByRole("region", { name: "Import preview" })).toContainText(
+    "cases.json: 3 cases found.",
+  );
+  await page.getByRole("button", { name: "Add to cases" }).click();
+  await expect(page.getByText("+3 added · 3 cases in v1")).toBeVisible();
+  await page.getByRole("button", { name: "Create v1" }).click();
   await expect(page.getByText("Version 1 created")).toBeVisible();
 
   // agent v1 answers correctly
@@ -109,14 +115,17 @@ test("evaluate an agent, catch a regression, and compare runs", async ({ page })
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Evaluator created")).toBeVisible();
   await page.getByRole("button", { name: "Versions" }).click();
-  await page.getByRole("button", { name: "New version" }).click();
-  await page.getByLabel("Kind").selectOption("exact_match");
-  await page.getByRole("button", { name: "Create version" }).click();
-  await expect(page.getByText("Version created")).toBeVisible();
+  await page.getByRole("button", { name: "New version", exact: true }).click();
+  await page.getByText("Exact match", { exact: true }).click();
+  await expect(page.getByText("Ready to save as v1.")).toBeVisible();
+  await page.getByRole("button", { name: "Create v1" }).click();
+  await expect(page.getByText("Version 1 created")).toBeVisible();
 
   // baseline run: every case passes
   await runExperiment(page, projectUrl, "Baseline", /v1/);
-  await expect(page.getByText("passed", { exact: true })).toHaveCount(3);
+  await expect(
+    page.getByRole("list", { name: "Case results" }).getByText("Passed", { exact: true }),
+  ).toHaveCount(3);
 
   // a broken agent version regresses every case
   await page.goto(`${projectUrl}/agents`);
@@ -144,14 +153,49 @@ test("change your name in account settings", async ({ page }) => {
   await signUp(page, "Settings Tester");
   await page.getByRole("button", { name: "Account options" }).first().click();
   await page.getByRole("menuitem", { name: "Account settings" }).click();
-  await page.getByLabel("Name", { exact: true }).fill("Renamed Tester");
+  await page.getByRole("textbox", { name: "Display name" }).fill("Renamed Tester");
   await page.getByRole("button", { name: "Save name" }).click();
   await expect(page.getByText("Name updated")).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Renamed Tester");
+  await expect(page.getByRole("textbox", { name: "Display name" })).toHaveValue("Renamed Tester");
 });
 
 test("signed-out visitors are sent to sign in", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  const noSidewaysScroll = (page: Page) =>
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+  test("navigation works and nothing scrolls sideways", async ({ page }) => {
+    await signUp(page, "Phone Tester");
+    expect(await noSidewaysScroll(page)).toBe(true);
+    // no sidebar on phones: the account menu lives in the top bar
+    await expect(page.getByRole("button", { name: "Account options" }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: "New workspace" }).first().click();
+    await page.getByLabel("Workspace name").fill("Phone Workspace");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /Phone Workspace/ })
+      .first()
+      .click();
+    await page.getByRole("button", { name: "New project" }).first().click();
+    await page.getByLabel("Project name").fill("Pocket project");
+    await page.getByRole("button", { name: "Create project" }).click();
+    await page.getByRole("link", { name: "Open Pocket project" }).click();
+
+    // section tabs replace the sidebar; the top bar keeps the project in view
+    const sections = page.getByRole("navigation", { name: "Project sections" });
+    await sections.getByRole("link", { name: "Experiments" }).click();
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(crumbs.getByRole("link", { name: "Pocket project" })).toBeVisible();
+    await expect(crumbs.getByText("Experiments", { exact: true })).toBeVisible();
+    expect(await noSidewaysScroll(page)).toBe(true);
+  });
 });

@@ -36,7 +36,11 @@ export default defineConfig({
       url: `http://localhost:${WEB_PORT}/login`,
       reuseExistingServer: false,
       timeout: 180_000,
-      env: { NEXT_PUBLIC_SERVER_URL: `http://localhost:${API_PORT}`, NODE_ENV: "development" },
+      env: {
+        NEXT_PUBLIC_SERVER_URL: `http://localhost:${API_PORT}`,
+        NODE_ENV: "development",
+        NEXT_DIST_DIR: ".next-e2e",
+      },
     },
   ],
 });
