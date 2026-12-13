@@ -27,6 +27,24 @@ export const createAgentVersionInput = z.object({
   }),
 });
 
+export const testAgentEndpointInput = z.object({
+  agentId: z.uuid(),
+  config: createAgentVersionInput.shape.config,
+  // what the test sends as `input`; defaults to a small greeting
+  input: z.unknown().optional(),
+});
+
+export const testAgentEndpointOutput = z.object({
+  ok: z.boolean(),
+  latencyMs: z.number().int(),
+  status: z.number().int().nullable(),
+  /** timeout | network | http_4xx | http_5xx | invalid_output | invalid_config */
+  errorKind: z.string().nullable(),
+  message: z.string(),
+  /** the agent's `output`, truncated for display */
+  outputPreview: z.string().nullable(),
+});
+
 export const agentVersionsInput = z.object({ agentId: z.uuid() });
 
 export const agentOutput = z.object({
@@ -52,3 +70,4 @@ export const agentVersionListOutput = z.array(agentVersionOutput);
 export type CreateAgentInput = z.infer<typeof createAgentInput>;
 export type UpdateAgentInput = z.infer<typeof updateAgentInput>;
 export type CreateAgentVersionInput = z.infer<typeof createAgentVersionInput>;
+export type TestAgentEndpointInput = z.infer<typeof testAgentEndpointInput>;

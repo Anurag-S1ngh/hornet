@@ -10,18 +10,14 @@ import { toast } from "sonner";
 
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { EditButton, EditDetailsForm } from "@/components/edit-details";
-import { JsonEditor, parseJson } from "@/components/json-editor";
+import { AgentVersionCard } from "@/components/agent-version-card";
+import { AgentVersionForm } from "@/components/agent-version-form";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { deleteErrorMessage } from "@/lib/error-messages";
 import { useListFilter, ListFilter } from "@/components/list-filter";
 import { useTRPC } from "@/utils/trpc";
-
-const EXAMPLE_CONFIG = JSON.stringify(
-  { endpoint: "https://agents.example.com/run", headers: {} },
-  null,
-  2,
-);
+import { formatDate } from "@/lib/format";
 
 function AgentRow({
   agent,
@@ -38,8 +34,8 @@ function AgentRow({
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [showVersionForm, setShowVersionForm] = useState(false);
-  const [config, setConfig] = useState(EXAMPLE_CONFIG);
+  // which version the open form starts from ("blank" for none); null when the form is closed
+  const [formBase, setFormBase] = useState<string | null>(null);
 
   const versions = useQuery(
     trpc.agents.listVersions.queryOptions({ agentId: agent.id }, { enabled: expanded }),
@@ -61,30 +57,13 @@ function AgentRow({
     );
   }
 
-  function handleCreateVersion(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsed = parseJson(config);
-    if (
-      !parsed.ok ||
-      typeof parsed.value !== "object" ||
-      parsed.value === null ||
-      Array.isArray(parsed.value)
-    ) {
-      toast.error("Config must be a JSON object");
-      return;
-    }
-    const endpoint = (parsed.value as { endpoint?: unknown }).endpoint;
-    if (typeof endpoint !== "string" || !/^https?:\/\/[^\s]+$/i.test(endpoint)) {
-      toast.error('Config needs an "endpoint" with an http:// or https:// URL');
-      return;
-    }
-
+  function handleCreateVersion(config: Record<string, unknown> & { endpoint: string }) {
     createVersion.mutate(
-      { agentId: agent.id, config: parsed.value as { endpoint: string } & Record<string, unknown> },
+      { agentId: agent.id, config },
       {
-        onSuccess: () => {
-          toast.success("Version created");
-          setShowVersionForm(false);
+        onSuccess: (created) => {
+          toast.success(`Version ${created.version} created`);
+          setFormBase(null);
           queryClient.invalidateQueries({
             queryKey: trpc.agents.listVersions.queryKey({ agentId: agent.id }),
           });
@@ -94,8 +73,14 @@ function AgentRow({
     );
   }
 
+  const versionList = [...(versions.data ?? [])].sort((a, b) => b.version - a.version);
+  const openForm = (base: string) => {
+    setExpanded(true);
+    setFormBase(base);
+  };
+
   return (
-    <li className="rounded-lg border border-foreground/8 bg-card p-4 sm:p-5">
+    <li className="surface-panel p-4 sm:p-5">
       {editing ? (
         <EditDetailsForm
           id={`agent-edit-${agent.id}`}
@@ -114,11 +99,7 @@ function AgentRow({
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <span className="hidden font-mono text-xs text-muted-foreground sm:block">
-              {new Date(agent.createdAt).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
+              {formatDate(agent.createdAt)}
             </span>
             <Button
               variant="outline"
@@ -154,14 +135,32 @@ function AgentRow({
             {canWrite ? (
               <Button
                 size="sm"
-                variant={showVersionForm ? "outline" : "default"}
-                onClick={() => setShowVersionForm((open) => !open)}
+                variant={formBase !== null ? "outline" : "default"}
+                onClick={() =>
+                  formBase !== null ? setFormBase(null) : openForm(versionList[0]?.id ?? "blank")
+                }
+                disabled={versions.isLoading}
               >
-                <Plus data-icon="inline-start" />
-                {showVersionForm ? "Cancel" : "New version"}
+                {formBase !== null ? (
+                  <X data-icon="inline-start" />
+                ) : (
+                  <Plus data-icon="inline-start" />
+                )}
+                {formBase !== null ? "Close" : "New version"}
               </Button>
             ) : null}
           </div>
+          {formBase !== null && canWrite && !versions.isLoading ? (
+            <AgentVersionForm
+              key={formBase}
+              agentId={agent.id}
+              versions={versionList}
+              initialBaseId={formBase}
+              pending={createVersion.isPending}
+              onCreate={handleCreateVersion}
+              onCancel={() => setFormBase(null)}
+            />
+          ) : null}
 
           {versions.isLoading ? (
             <div
@@ -181,39 +180,19 @@ function AgentRow({
               No versions yet. Create the first version to use this agent in an experiment.
             </p>
           ) : (
-            <ul className="divide-y divide-foreground/10 border-y border-foreground/10">
-              {(versions.data ?? []).map((version) => (
-                <li key={version.id} className="py-3">
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="font-mono text-sm">v{version.version}</span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {new Date(version.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground">
-                    {JSON.stringify(version.config, null, 2)}
-                  </pre>
+            <ul className="space-y-3">
+              {versionList.map((version, index) => (
+                <li key={version.id}>
+                  <AgentVersionCard
+                    version={version}
+                    latest={index === 0}
+                    canWrite={canWrite}
+                    onDuplicate={() => openForm(version.id)}
+                  />
                 </li>
               ))}
             </ul>
           )}
-
-          {showVersionForm && canWrite ? (
-            <form onSubmit={handleCreateVersion} className="space-y-3">
-              <JsonEditor
-                id={`agent-config-${agent.id}`}
-                label="Config (JSON)"
-                value={config}
-                onChange={setConfig}
-                hint="Execution requires an endpoint. Headers are optional."
-              />
-              <div className="flex justify-end">
-                <Button type="submit" disabled={createVersion.isPending || !parseJson(config).ok}>
-                  {createVersion.isPending ? "Creating..." : "Create version"}
-                </Button>
-              </div>
-            </form>
-          ) : null}
         </div>
       ) : null}
     </li>
@@ -323,7 +302,7 @@ export default function AgentsPage() {
             />
           </div>
           <Button type="submit" disabled={createAgent.isPending}>
-            {createAgent.isPending ? "Creating..." : "Create"}
+            {createAgent.isPending ? "Creating…" : "Create"}
           </Button>
         </form>
       ) : null}

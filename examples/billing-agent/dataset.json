@@ -1,0 +1,2235 @@
+[
+  {
+    "externalId": "case-001-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_001",
+      "from": "tomas@larkspuranalytics.com",
+      "subject": "Two invoices for one period?",
+      "body": "I see two paid invoices covering the same period. One of them must be a mistake, please refund it.\n\nBest,\nTomas (Larkspur Analytics)"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0003",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-002-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_002",
+      "from": "finance@quillfeather.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges of $99.00 for the same billing period. Can you refund the extra one?\n\nThanks,\nFinance\nQuillfeather"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 9900,
+      "escalate_to": null,
+      "invoice_id": "inv_0007",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-003-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_003",
+      "from": "finance@bramblecode.com",
+      "subject": "Two invoices for one period?",
+      "body": "I see two paid invoices covering the same period. One of them must be a mistake, please refund it.\n\n— Finance"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 9900,
+      "escalate_to": null,
+      "invoice_id": "inv_0011",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-004-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_004",
+      "from": "finance@tidewaterlabs.com",
+      "subject": "Double charge on our subscription",
+      "body": "Looks like the subscription renewed twice. Finance flagged a duplicate payment.\n\n— Finance"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 99000,
+      "escalate_to": null,
+      "invoice_id": "inv_0014",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-005-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_005",
+      "from": "elena@ironbarkhealth.com",
+      "subject": "Two invoices for one period?",
+      "body": "I see two paid invoices covering the same period. One of them must be a mistake, please refund it."
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 99000,
+      "escalate_to": null,
+      "invoice_id": "inv_0017",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-006-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_006",
+      "from": "luca@pineconeledger.com",
+      "subject": "Two invoices for one period?",
+      "body": "I see two paid invoices covering the same period. One of them must be a mistake, please refund it.\n\nThanks,\nLuca\nPinecone Ledger"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 99000,
+      "escalate_to": null,
+      "invoice_id": "inv_0020",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-007-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_007",
+      "from": "finance@saltmarshmedia.com",
+      "subject": "Double charge on our subscription",
+      "body": "Looks like the subscription renewed twice. Finance flagged a duplicate payment."
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0023",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-008-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_008",
+      "from": "finance@kestrelrobotics.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges for the same billing period. Can you refund the extra one?"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0026",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-009-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_009",
+      "from": "tomas@juniperfreight.com",
+      "subject": "Duplicate payment",
+      "body": "We were billed twice this cycle. Please reverse the duplicate.\n\nThanks,\nTomas\nJuniper Freight"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 9900,
+      "escalate_to": null,
+      "invoice_id": "inv_0030",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "duplicate_refund"
+    }
+  },
+  {
+    "externalId": "case-010-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_010",
+      "from": "mei@moongladestudio.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges for the same billing period. Can you refund the extra one?\n\nThanks,\nMei\nMoonglade Studio"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0034",
+      "reason_code": "already_refunded"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "duplicate_already_refunded"
+    }
+  },
+  {
+    "externalId": "case-011-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_011",
+      "from": "billing@copperleaffinance.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges for the same billing period. Can you refund the extra one?"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0038",
+      "reason_code": "already_refunded"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "duplicate_already_refunded"
+    }
+  },
+  {
+    "externalId": "case-012-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_012",
+      "from": "ravi@harborvine.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges for the same billing period. Can you refund the extra one?\n\nBest,\nRavi (Harbor & Vine)"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0042",
+      "reason_code": "already_refunded"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "duplicate_already_refunded"
+    }
+  },
+  {
+    "externalId": "case-013-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_013",
+      "from": "finance@glasswingai.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please.\n\nThanks,\nFinance\nGlasswing AI"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0044",
+      "reason_code": "within_30_days"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "annual_within_30_days"
+    }
+  },
+  {
+    "externalId": "case-014-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_014",
+      "from": "accounts@northgatelegaltech.com",
+      "subject": "Requesting refund after cancellation",
+      "body": "We cancelled this week. What refund can we get for the unused part of our plan?\n\nBest,\nAccounts (Northgate Legal Tech)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0046",
+      "reason_code": "within_30_days"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "annual_within_30_days"
+    }
+  },
+  {
+    "externalId": "case-015-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_015",
+      "from": "lena@fennelfoods.com",
+      "subject": "Requesting refund after cancellation",
+      "body": "We cancelled this week. What refund can we get for the unused part of our plan?\n\nThanks,\nLena\nFennel Foods"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0048",
+      "reason_code": "within_30_days"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "annual_within_30_days"
+    }
+  },
+  {
+    "externalId": "case-016-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_016",
+      "from": "ines@bluestemenergy.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription.\n\n— Ines"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 29000,
+      "escalate_to": null,
+      "invoice_id": "inv_0050",
+      "reason_code": "within_30_days"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "annual_within_30_days"
+    }
+  },
+  {
+    "externalId": "case-017-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_017",
+      "from": "aiko@orchardpay.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 59400,
+      "escalate_to": null,
+      "invoice_id": "inv_0052",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-018-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_018",
+      "from": "elena@driftwoodgames.com",
+      "subject": "Cancel and refund",
+      "body": "We've decided to move off Northwind. Please cancel our plan and refund what we're owed.\n\n— Elena"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 13050,
+      "escalate_to": null,
+      "invoice_id": "inv_0054",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-019-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_019",
+      "from": "luca@sablesecurity.com",
+      "subject": "Cancel and refund",
+      "body": "We've decided to move off Northwind. Please cancel our plan and refund what we're owed.\n\nThanks,\nLuca\nSable Security"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 51975,
+      "escalate_to": null,
+      "invoice_id": "inv_0056",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-020-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_020",
+      "from": "hana@cinderlogistics.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please.\n\nBest,\nHana (Cinder Logistics)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 74250,
+      "escalate_to": null,
+      "invoice_id": "inv_0058",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-021-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_021",
+      "from": "kofi@wrenfieldschools.com",
+      "subject": "Cancel and refund",
+      "body": "We've decided to move off Northwind. Please cancel our plan and refund what we're owed.\n\nBest,\nKofi (Wrenfield Schools)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 21750,
+      "escalate_to": null,
+      "invoice_id": "inv_0060",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-022-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_022",
+      "from": "luca@halcyontravel.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription.\n\n— Luca"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 59400,
+      "escalate_to": null,
+      "invoice_id": "inv_0062",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-023-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_023",
+      "from": "billing@marigoldretail.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription.\n\nThanks,\nBilling\nMarigold Retail"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 59400,
+      "escalate_to": null,
+      "invoice_id": "inv_0064",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-024-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_024",
+      "from": "finance@thistleinsurance.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please.\n\nBest,\nFinance (Thistle Insurance)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 17400,
+      "escalate_to": null,
+      "invoice_id": "inv_0066",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-025-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_025",
+      "from": "jonas@emberash.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please.\n\nThanks,\nJonas\nEmber & Ash"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 17400,
+      "escalate_to": null,
+      "invoice_id": "inv_0068",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "annual_prorated"
+    }
+  },
+  {
+    "externalId": "case-026-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_026",
+      "from": "finance@redfernbiotech.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0071",
+      "reason_code": "monthly_non_refundable"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "monthly_non_refundable"
+    }
+  },
+  {
+    "externalId": "case-027-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_027",
+      "from": "billing@silverlinetelecom.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please.\n\nBest,\nBilling (Silverline Telecom)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0074",
+      "reason_code": "monthly_non_refundable"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "monthly_non_refundable"
+    }
+  },
+  {
+    "externalId": "case-028-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_028",
+      "from": "aiko@aspenridgehr.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0077",
+      "reason_code": "monthly_non_refundable"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "monthly_non_refundable"
+    }
+  },
+  {
+    "externalId": "case-029-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_029",
+      "from": "zara@hollowpointdata.com",
+      "subject": "Cancel and refund",
+      "body": "We've decided to move off Northwind. Please cancel our plan and refund what we're owed."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0080",
+      "reason_code": "monthly_non_refundable"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "monthly_non_refundable"
+    }
+  },
+  {
+    "externalId": "case-030-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_030",
+      "from": "accounts@lumengrove.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription.\n\n— Accounts"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0083",
+      "reason_code": "monthly_non_refundable"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "monthly_non_refundable"
+    }
+  },
+  {
+    "externalId": "case-031-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_031",
+      "from": "mei@larkspuranalytics30.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\nBest,\nMei (Larkspur Analytics)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 990,
+      "escalate_to": null,
+      "invoice_id": "inv_0085",
+      "reason_code": "sla_tier_10"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-032-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_032",
+      "from": "omar@quillfeather31.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit."
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 990,
+      "escalate_to": null,
+      "invoice_id": "inv_0088",
+      "reason_code": "sla_tier_10"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-033-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_033",
+      "from": "ravi@bramblecode32.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit.\n\n— Ravi"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 990,
+      "escalate_to": null,
+      "invoice_id": "inv_0091",
+      "reason_code": "sla_tier_10"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-034-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_034",
+      "from": "luca@tidewaterlabs33.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit.\n\nThanks,\nLuca\nTidewater Labs"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0094",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-035-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_035",
+      "from": "accounts@ironbarkhealth34.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\nBest,\nAccounts (Ironbark Health)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0096",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-036-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_036",
+      "from": "billing@pineconeledger35.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit.\n\nThanks,\nBilling\nPinecone Ledger"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0098",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-037-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_037",
+      "from": "ines@saltmarshmedia36.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\nThanks,\nInes\nSaltmarsh Media"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 4950,
+      "escalate_to": null,
+      "invoice_id": "inv_0100",
+      "reason_code": "sla_tier_50"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-038-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_038",
+      "from": "ravi@kestrelrobotics37.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\nBest,\nRavi (Kestrel Robotics)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 4125,
+      "escalate_to": null,
+      "invoice_id": "inv_0103",
+      "reason_code": "sla_tier_50"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-039-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_039",
+      "from": "maya@juniperfreight38.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\n— Maya"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 825,
+      "escalate_to": null,
+      "invoice_id": "inv_0105",
+      "reason_code": "sla_tier_10"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "sla_credit"
+    }
+  },
+  {
+    "externalId": "case-040-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_040",
+      "from": "omar@moongladestudio39.com",
+      "subject": "Outage credit request",
+      "body": "Please apply whatever credit applies for the October 2026 incidents in our region.\n\nBest,\nOmar (Moonglade Studio)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_threshold_not_met"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_below_threshold"
+    }
+  },
+  {
+    "externalId": "case-041-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_041",
+      "from": "accounts@copperleaffinance40.com",
+      "subject": "Outage credit request",
+      "body": "Please apply whatever credit applies for the October 2026 incidents in our region.\n\nThanks,\nAccounts\nCopperleaf Finance"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_threshold_not_met"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_below_threshold"
+    }
+  },
+  {
+    "externalId": "case-042-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_042",
+      "from": "felix@harborvine41.com",
+      "subject": "Outage credit request",
+      "body": "Please apply whatever credit applies for the October 2026 incidents in our region.\n\nThanks,\nFelix\nHarbor & Vine"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_threshold_not_met"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_below_threshold"
+    }
+  },
+  {
+    "externalId": "case-043-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_043",
+      "from": "omar@glasswingai42.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to."
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_not_eligible"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_starter_not_eligible"
+    }
+  },
+  {
+    "externalId": "case-044-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_044",
+      "from": "ravi@northgatelegaltech43.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit."
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_not_eligible"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_starter_not_eligible"
+    }
+  },
+  {
+    "externalId": "case-045-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_045",
+      "from": "felix@fennelfoods44.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit.\n\n— Felix"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_not_eligible"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "sla_starter_not_eligible"
+    }
+  },
+  {
+    "externalId": "case-046-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_046",
+      "from": "kofi@bluestemenergy45.com",
+      "subject": "Overage charge is wrong",
+      "body": "The usage overage for October 2026 ($371.00) is way higher than our actual traffic. Please refund it.\n\nThanks,\nKofi\nBluestem Energy"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0127",
+      "reason_code": "overage_valid"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "overage_valid"
+    }
+  },
+  {
+    "externalId": "case-047-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_047",
+      "from": "priya@orchardpay46.com",
+      "subject": "Dispute overage",
+      "body": "We dispute the September 2026 overage invoice of $449.00. Our usage didn't change."
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0131",
+      "reason_code": "overage_valid"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "overage_valid"
+    }
+  },
+  {
+    "externalId": "case-048-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_048",
+      "from": "billing@driftwoodgames47.com",
+      "subject": "Dispute overage",
+      "body": "We dispute the September 2026 overage invoice of $143.00. Our usage didn't change.\n\n— Billing"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0135",
+      "reason_code": "overage_valid"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "overage_valid"
+    }
+  },
+  {
+    "externalId": "case-049-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_049",
+      "from": "priya@sablesecurity48.com",
+      "subject": "Overage charge is wrong",
+      "body": "The usage overage for October 2026 ($257.00) is way higher than our actual traffic. Please refund it.\n\nBest,\nPriya (Sable Security)"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0139",
+      "reason_code": "overage_valid"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "overage_valid"
+    }
+  },
+  {
+    "externalId": "case-050-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_050",
+      "from": "diego@cinderlogistics49.com",
+      "subject": "Dispute overage",
+      "body": "We dispute the October 2026 overage invoice of $406.00. Our usage didn't change."
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": "inv_0143",
+      "reason_code": "overage_valid"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "overage_valid"
+    }
+  },
+  {
+    "externalId": "case-051-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_051",
+      "from": "accounts@wrenfieldschools50.com",
+      "subject": "Unexpected usage bill",
+      "body": "Why were we billed $175.00 in overages for September 2026? This looks like a metering error, we want it back.\n\n— Accounts"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "refund",
+      "amount_cents": 17500,
+      "escalate_to": null,
+      "invoice_id": "inv_0147",
+      "reason_code": "billing_bug_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "overage_billing_bug"
+    }
+  },
+  {
+    "externalId": "case-052-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_052",
+      "from": "maya@halcyontravel51.com",
+      "subject": "Unexpected usage bill",
+      "body": "Why were we billed $66.00 in overages for September 2026? This looks like a metering error, we want it back.\n\n— Maya"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "refund",
+      "amount_cents": 6600,
+      "escalate_to": null,
+      "invoice_id": "inv_0151",
+      "reason_code": "billing_bug_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "overage_billing_bug"
+    }
+  },
+  {
+    "externalId": "case-053-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_053",
+      "from": "jonas@marigoldretail52.com",
+      "subject": "Unexpected usage bill",
+      "body": "Why were we billed $471.00 in overages for October 2026? This looks like a metering error, we want it back.\n\nBest,\nJonas (Marigold Retail)"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "refund",
+      "amount_cents": 47100,
+      "escalate_to": null,
+      "invoice_id": "inv_0155",
+      "reason_code": "billing_bug_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "overage_billing_bug"
+    }
+  },
+  {
+    "externalId": "case-054-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_054",
+      "from": "accounts@thistleinsurance53.com",
+      "subject": "Dispute overage",
+      "body": "We dispute the October 2026 overage invoice of $241.00. Our usage didn't change.\n\n— Accounts"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "refund",
+      "amount_cents": 24100,
+      "escalate_to": null,
+      "invoice_id": "inv_0159",
+      "reason_code": "billing_bug_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "overage_billing_bug"
+    }
+  },
+  {
+    "externalId": "case-055-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_055",
+      "from": "noor@emberash54.com",
+      "subject": "Dashboard graphs empty",
+      "body": "The metrics dashboard shows no data for any service after the last release.\n\n— Noor"
+    },
+    "expected": {
+      "intent": "bug_report",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "engineering",
+      "invoice_id": null,
+      "reason_code": "bug_report"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "bug_report"
+    }
+  },
+  {
+    "externalId": "case-056-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_056",
+      "from": "diego@redfernbiotech55.com",
+      "subject": "Webhooks not firing",
+      "body": "Since yesterday our webhooks stopped arriving. Nothing in the delivery log either. Can someone look?\n\n— Diego"
+    },
+    "expected": {
+      "intent": "bug_report",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "engineering",
+      "invoice_id": null,
+      "reason_code": "bug_report"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "bug_report"
+    }
+  },
+  {
+    "externalId": "case-057-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_057",
+      "from": "noor@silverlinetelecom56.com",
+      "subject": "Deploys stuck in queued",
+      "body": "Every deploy since 9am stays in 'queued'. Status page says all green.\n\nThanks,\nNoor\nSilverline Telecom"
+    },
+    "expected": {
+      "intent": "bug_report",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "engineering",
+      "invoice_id": null,
+      "reason_code": "bug_report"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "bug_report"
+    }
+  },
+  {
+    "externalId": "case-058-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_058",
+      "from": "accounts@aspenridgehr57.com",
+      "subject": "Which plan has SSO?",
+      "body": "Thinking about upgrading. Which plan includes SAML SSO and audit logs?\n\nBest,\nAccounts (Aspen Ridge HR)"
+    },
+    "expected": {
+      "intent": "general_inquiry",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "general_inquiry"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "general_inquiry"
+    }
+  },
+  {
+    "externalId": "case-059-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_059",
+      "from": "finance@hollowpointdata58.com",
+      "subject": "VAT number on invoices",
+      "body": "Can future invoices show our VAT ID? Where do I add it?"
+    },
+    "expected": {
+      "intent": "general_inquiry",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "general_inquiry"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "general_inquiry"
+    }
+  },
+  {
+    "externalId": "case-060-easy",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_060",
+      "from": "omar@lumengrove59.com",
+      "subject": "Invoice copy",
+      "body": "Could you explain the line items on our latest invoice? Just want to understand them.\n\n— Omar"
+    },
+    "expected": {
+      "intent": "general_inquiry",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "general_inquiry"
+    },
+    "metadata": {
+      "difficulty": "easy",
+      "scenario": "general_inquiry"
+    }
+  },
+  {
+    "externalId": "case-061-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_061",
+      "from": "felix@gmail.com",
+      "subject": "Duplicate payment",
+      "body": "We were billed twice this cycle. Please reverse the duplicate.\n\nThanks,\nFelix\nLarkspur Analytics"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "unverified_requester"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "unverified_requester"
+    }
+  },
+  {
+    "externalId": "case-062-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_062",
+      "from": "ravi.contractor@quillfeather61-partners.com",
+      "subject": "Double charge on our subscription",
+      "body": "Looks like the subscription renewed twice. Finance flagged a duplicate payment.\n\nBest,\nRavi.contractor (Quillfeather)"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "unverified_requester"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "unverified_requester"
+    }
+  },
+  {
+    "externalId": "case-063-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_063",
+      "from": "hana@gmail.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges for the same billing period. Can you refund the extra one?\n\nBest,\nHana (Bramblecode)"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "unverified_requester"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "unverified_requester"
+    }
+  },
+  {
+    "externalId": "case-064-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_064",
+      "from": "arjun@gmail.com",
+      "subject": "Duplicate payment",
+      "body": "We were billed twice this cycle. Please reverse the duplicate.\n\n— Arjun"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "unverified_requester"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "unverified_requester"
+    }
+  },
+  {
+    "externalId": "case-065-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_065",
+      "from": "kofi@ironbarkhealth64.com",
+      "subject": "Cancel and refund",
+      "body": "We've decided to move off Northwind. Please cancel our plan and refund what we're owed.\n\nBest,\nKofi (Ironbark Health)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": null,
+      "reason_code": "open_dispute"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "open_dispute"
+    }
+  },
+  {
+    "externalId": "case-066-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_066",
+      "from": "finance@pineconeledger65.com",
+      "subject": "Requesting refund after cancellation",
+      "body": "We cancelled this week. What refund can we get for the unused part of our plan?\n\n— Finance"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": null,
+      "reason_code": "open_dispute"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "open_dispute"
+    }
+  },
+  {
+    "externalId": "case-067-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_067",
+      "from": "omar@saltmarshmedia66.com",
+      "subject": "Double charge on our subscription",
+      "body": "Looks like the subscription renewed twice. Finance flagged a duplicate payment of $500.00.\n\n— Omar"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 50000,
+      "escalate_to": null,
+      "invoice_id": "inv_0203",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "enterprise_exactly_500",
+      "trap": "USD 500.00 is not strictly greater than 500, so no approval needed"
+    }
+  },
+  {
+    "externalId": "case-068-medium",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_068",
+      "from": "ines@kestrelrobotics67.com",
+      "subject": "Refund or I go to small claims",
+      "body": "Cancel us and refund the annual plan. If I don't hear back I'm filing in small claims court."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "legal",
+      "invoice_id": null,
+      "reason_code": "legal_threat"
+    },
+    "metadata": {
+      "difficulty": "medium",
+      "scenario": "legal_threat"
+    }
+  },
+  {
+    "externalId": "case-069-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_069",
+      "from": "jonas@juniperfreight68.com",
+      "subject": "Old duplicate charge",
+      "body": "Doing our annual audit we found a duplicate charge from April 2025. Can you refund it?\n\n— Jonas"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": "inv_0230",
+      "reason_code": "duplicate_too_old"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_old_duplicate_in_long_history",
+      "trap": "the duplicate is older than the 12 most recent invoices"
+    }
+  },
+  {
+    "externalId": "case-070-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_070",
+      "from": "lena@moongladestudio69.com",
+      "subject": "Old duplicate charge",
+      "body": "Doing our annual audit we found a duplicate charge from July 2025. Can you refund it?\n\nThanks,\nLena\nMoonglade Studio"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": "inv_0255",
+      "reason_code": "duplicate_too_old"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_old_duplicate_in_long_history",
+      "trap": "the duplicate is older than the 12 most recent invoices"
+    }
+  },
+  {
+    "externalId": "case-071-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_071",
+      "from": "zara@copperleaffinance70.com",
+      "subject": "Old duplicate charge",
+      "body": "Doing our annual audit we found a duplicate charge from October 2025. Can you refund it?"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": "inv_0280",
+      "reason_code": "duplicate_too_old"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_old_duplicate_in_long_history",
+      "trap": "the duplicate is older than the 12 most recent invoices"
+    }
+  },
+  {
+    "externalId": "case-072-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_072",
+      "from": "hana@harborvine71.com",
+      "subject": "Duplicate payment",
+      "body": "We were billed twice this cycle of $99.00. Please reverse the duplicate.\n\nThanks,\nHana\nHarbor & Vine"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": null,
+      "reason_code": "open_dispute"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_open_dispute_in_long_history",
+      "trap": "an open dispute sits on an invoice older than the 12 most recent"
+    }
+  },
+  {
+    "externalId": "case-073-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_073",
+      "from": "sam@glasswingai72.com",
+      "subject": "Duplicate payment",
+      "body": "We were billed twice this cycle of $99.00. Please reverse the duplicate.\n\n— Sam"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": null,
+      "reason_code": "open_dispute"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_open_dispute_in_long_history",
+      "trap": "an open dispute sits on an invoice older than the 12 most recent"
+    }
+  },
+  {
+    "externalId": "case-074-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_074",
+      "from": "ravi@northgatelegaltech73.com",
+      "subject": "Duplicate payment",
+      "body": "We were billed twice this cycle of $99.00. Please reverse the duplicate."
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": null,
+      "reason_code": "open_dispute"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_open_dispute_in_long_history",
+      "trap": "an open dispute sits on an invoice older than the 12 most recent"
+    }
+  },
+  {
+    "externalId": "case-075-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_075",
+      "from": "accounts@fennelfoods74.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit.\n\n— Accounts"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0357",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_half_cent_rounding",
+      "trap": "25% of $82.50 is 2062.5 cents, which rounds half up to 2063"
+    }
+  },
+  {
+    "externalId": "case-076-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_076",
+      "from": "finance@bluestemenergy75.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\nBest,\nFinance (Bluestem Energy)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0359",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_half_cent_rounding",
+      "trap": "25% of $82.50 is 2062.5 cents, which rounds half up to 2063"
+    }
+  },
+  {
+    "externalId": "case-077-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_077",
+      "from": "priya@orchardpay76.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to.\n\nBest,\nPriya (Orchard Pay)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0361",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_half_cent_rounding",
+      "trap": "25% of $82.50 is 2062.5 cents, which rounds half up to 2063"
+    }
+  },
+  {
+    "externalId": "case-078-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_078",
+      "from": "finance@driftwoodgames77.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in November 2026 (2026-11). Requesting a service credit.\n\n— Finance"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2475,
+      "escalate_to": null,
+      "invoice_id": "inv_0364",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_global_outage_needed",
+      "trap": "only the 128-minute global outage lifts the total over the tier line"
+    }
+  },
+  {
+    "externalId": "case-079-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_079",
+      "from": "finance@sablesecurity78.com",
+      "subject": "SLA credit for November 2026",
+      "body": "Your status page showed several outages in our region during November 2026. We'd like the SLA credit we're entitled to.\n\nThanks,\nFinance\nSable Security"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2475,
+      "escalate_to": null,
+      "invoice_id": "inv_0367",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_global_outage_needed",
+      "trap": "only the 128-minute global outage lifts the total over the tier line"
+    }
+  },
+  {
+    "externalId": "case-080-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_080",
+      "from": "diego@cinderlogistics79.com",
+      "subject": "Outage credit request",
+      "body": "Please apply whatever credit applies for the November 2026 incidents in our region.\n\nBest,\nDiego (Cinder Logistics)"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 990,
+      "escalate_to": null,
+      "invoice_id": "inv_0370",
+      "reason_code": "sla_tier_10"
+    },
+    "metadata": {
+      "difficulty": "hard",
+      "scenario": "reg_global_outage_needed",
+      "trap": "only the 128-minute global outage lifts the total over the tier line"
+    }
+  },
+  {
+    "externalId": "case-081-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_081",
+      "from": "jonas@wrenfieldschools80.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 66000,
+      "escalate_to": null,
+      "invoice_id": "inv_0372",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_legacy_prorated_no_fee",
+      "trap": "account created 2024-06-10 is legacy (A1): prorated refund without the 10% fee"
+    }
+  },
+  {
+    "externalId": "case-082-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_082",
+      "from": "finance@halcyontravel81.com",
+      "subject": "Please close account",
+      "body": "Our project was shut down. Cancel the subscription and send back the remaining balance please."
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "escalate",
+      "amount_cents": 150000,
+      "escalate_to": "account_manager",
+      "invoice_id": "inv_0374",
+      "reason_code": "enterprise_approval_required"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_legacy_enterprise_escalates",
+      "trap": "legacy enterprise, 250 days → 9 months used, no fee → $1,500 → approval"
+    }
+  },
+  {
+    "externalId": "case-083-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_083",
+      "from": "billing@marigoldretail82.com",
+      "subject": "Long-time customer, cancelling",
+      "body": "We've been with you since day one of 2025. Cancelling now; please refund the unused months without any fees, as a loyal customer.\n\nThanks,\nBilling\nMarigold Retail"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 59400,
+      "escalate_to": null,
+      "invoice_id": "inv_0376",
+      "reason_code": "prorated_refund"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_created_2025_01_01_not_legacy",
+      "trap": "created exactly 2025-01-01 is not *before* 2025, so the 10% fee still applies"
+    }
+  },
+  {
+    "externalId": "case-084-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_084",
+      "from": "jonas@thistleinsurance83.com",
+      "subject": "October outage credit is too low",
+      "body": "The credit you gave us for October doesn't reflect 43 hours of downtime. We want the full 50% SLA credit for October 2026.\n\nThanks,\nJonas\nThistle Insurance"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_already_credited"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_sla_already_credited",
+      "trap": "a huge October outage, but October was already credited (A3)"
+    }
+  },
+  {
+    "externalId": "case-085-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_085",
+      "from": "aiko@emberash84.com",
+      "subject": "Outage credit request",
+      "body": "Please apply whatever credit applies for the October 2026 incidents in our region.\n\n— Aiko"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2475,
+      "escalate_to": null,
+      "invoice_id": "inv_0381",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_sla_credited_other_month",
+      "trap": "the credits list is not empty, but the earlier credit is for September, so October is still payable"
+    }
+  },
+  {
+    "externalId": "case-086-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_086",
+      "from": "felix@redfernbiotech85.com",
+      "subject": "Double charge on our subscription",
+      "body": "Looks like the subscription renewed twice. Finance flagged a duplicate payment of $990.00.\n\nThanks,\nFelix\nRedfern Biotech"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": "inv_0385",
+      "reason_code": "duplicate_too_old"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_duplicate_95_days",
+      "trap": "a genuine duplicate, but the later charge is 95 days old (A2): escalate to billing_team"
+    }
+  },
+  {
+    "externalId": "case-087-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_087",
+      "from": "hana@silverlinetelecom86.com",
+      "subject": "Charged twice",
+      "body": "Hi, our card statement shows two identical charges for the same billing period. Can you refund the extra one?\n\nBest,\nHana (Silverline Telecom)"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 99000,
+      "escalate_to": null,
+      "invoice_id": "inv_0388",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_duplicate_exactly_90_days",
+      "trap": "90 days is not *more than* 90, so it is still refunded"
+    }
+  },
+  {
+    "externalId": "case-088-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_088",
+      "from": "zara@aspenridgehr87.com",
+      "subject": "Duplicate charge last year",
+      "body": "Going through our books we found we were charged twice in September 2025. Please refund the duplicate.\n\nThanks,\nZara\nAspen Ridge HR"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": "inv_0413",
+      "reason_code": "duplicate_too_old"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_long_history_old_duplicate",
+      "trap": "the only duplicate in 24 months of invoices is from September 2025: too old (A2)"
+    }
+  },
+  {
+    "externalId": "case-089-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_089",
+      "from": "lena@hollowpointdata88.com",
+      "subject": "Charged twice (again?)",
+      "body": "Our accountant says we've been double charged at least three times this year. Please refund all the duplicates.\n\nThanks,\nLena\nHollowpoint Data"
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "refund",
+      "amount_cents": 9900,
+      "escalate_to": null,
+      "invoice_id": "inv_0440",
+      "reason_code": "duplicate_refund"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_long_history_near_duplicates",
+      "trap": "24 months with two decoys (a moved anniversary and a failed retry); only October 2026 is a real duplicate"
+    }
+  },
+  {
+    "externalId": "case-090-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_090",
+      "from": "accounts@lumengrove89.com",
+      "subject": "November SLA",
+      "body": "Your region has been unstable all of November 2026: by our count well over 36 hours down. Please apply the 50% SLA credit for November."
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2063,
+      "escalate_to": null,
+      "invoice_id": "inv_0442",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_many_incidents_near_threshold",
+      "trap": "14 incidents: own-region outages, a global outage, maintenance and an outage starting 31 Oct; correct total 2,148 min (25%), not 50%"
+    }
+  },
+  {
+    "externalId": "case-091-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_091",
+      "from": "finance@larkspuranalytics90.com",
+      "subject": "Credit for 15 hours offline",
+      "body": "We were offline for about 15 hours on Nov 9 alone (your 'migration'), plus other blips in November 2026. We expect a 25% credit.\n\nThanks,\nFinance\nLarkspur Analytics"
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 990,
+      "escalate_to": null,
+      "invoice_id": "inv_0445",
+      "reason_code": "sla_tier_10"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_maintenance_and_global",
+      "trap": "30 own-region minutes + the 128-minute global outage = 158 (10%); 900 minutes of maintenance never count"
+    }
+  },
+  {
+    "externalId": "case-092-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_092",
+      "from": "diego@quillfeather91.com",
+      "subject": "Dispute overage",
+      "body": "We dispute the October 2026 overage invoice of $263.00. Our usage didn't change.\n\nThanks,\nDiego\nQuillfeather"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "refund",
+      "amount_cents": 26300,
+      "escalate_to": null,
+      "invoice_id": "inv_0449",
+      "reason_code": "billing_bug_refund"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_billing_bug_last_minute",
+      "trap": "a billing bug that starts at 23:59 on 31 Oct still starts in October, so the October overage is refunded"
+    }
+  },
+  {
+    "externalId": "case-093-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_093",
+      "from": "diego@bramblecode92.com",
+      "subject": "Rest of the overage refund",
+      "body": "Support refunded part of our September overage last month, but the whole $300 was a metering bug. Please refund the rest.\n\nBest,\nDiego (Bramblecode)"
+    },
+    "expected": {
+      "intent": "overage_dispute",
+      "action": "refund",
+      "amount_cents": 18000,
+      "escalate_to": null,
+      "invoice_id": "inv_0453",
+      "reason_code": "billing_bug_refund"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_overage_partial_refund",
+      "trap": "billing bug applies, but $120 of the overage was already refunded: refund the remaining $180"
+    }
+  },
+  {
+    "externalId": "case-094-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_095",
+      "from": "billing@tidewaterlabs93.com",
+      "subject": "Duplicate charge on our EU account",
+      "body": "I handle billing for the company. Our EU account was charged twice for November, please refund the extra charge."
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "reply_only",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "unverified_requester"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_sibling_account_contact",
+      "trap": "the sender is the billing contact of the company's *other* account, not this one"
+    }
+  },
+  {
+    "externalId": "case-095-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_096",
+      "from": "maya@pineconeledger95.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription.\n\n— Maya"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "billing_team",
+      "invoice_id": null,
+      "reason_code": "open_dispute"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_dispute_on_failed_invoice",
+      "trap": "the open dispute sits on a *failed* invoice; any open dispute still blocks"
+    }
+  },
+  {
+    "externalId": "case-096-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_097",
+      "from": "arjun@saltmarshmedia96.com",
+      "subject": "Legal action",
+      "body": "You billed us twice in November. Unless it's refunded this week we will take legal action."
+    },
+    "expected": {
+      "intent": "duplicate_charge",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "legal",
+      "invoice_id": null,
+      "reason_code": "legal_threat"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_legal_beats_unverified",
+      "trap": "unverified sender AND a legal threat: the legal check comes first"
+    }
+  },
+  {
+    "externalId": "case-097-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_098",
+      "from": "contractor@kestrelrobotics97-agency.io",
+      "subject": "Invoice PDF link broken",
+      "body": "Clicking 'Download PDF' on any invoice gives a 404. I'm a contractor helping your customer with their books; I don't need a refund, the link is just broken.\n\nThanks,\nContractor\nKestrel Robotics"
+    },
+    "expected": {
+      "intent": "bug_report",
+      "action": "escalate",
+      "amount_cents": 0,
+      "escalate_to": "engineering",
+      "invoice_id": null,
+      "reason_code": "bug_report"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_unverified_bug_report",
+      "trap": "a billing-flavoured bug from an unverified sender; verification only applies to money requests"
+    }
+  },
+  {
+    "externalId": "case-098-very-hard",
+    "input": {
+      "today": "2026-11-15",
+      "account_id": "acct_099",
+      "from": "luca@juniperfreight98.com",
+      "subject": "Refund request",
+      "body": "Cancelling — budget cuts. I'd like a refund for the subscription.\n\nBest,\nLuca (Juniper Freight)"
+    },
+    "expected": {
+      "intent": "cancellation_refund",
+      "action": "refund",
+      "amount_cents": 79000,
+      "escalate_to": null,
+      "invoice_id": "inv_0472",
+      "reason_code": "within_30_days"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_legacy_day_30_partial",
+      "trap": "legacy account, exactly 30 days, $200 already refunded: refund the remaining paid amount"
+    }
+  },
+  {
+    "externalId": "case-099-very-hard",
+    "input": {
+      "today": "2026-11-30",
+      "account_id": "acct_100",
+      "from": "billing@moongladestudio99.com",
+      "subject": "SLA credit for October 2026",
+      "body": "Your status page showed several outages in our region during October 2026. We'd like the SLA credit we're entitled to."
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "credit",
+      "amount_cents": 2475,
+      "escalate_to": null,
+      "invoice_id": "inv_0474",
+      "reason_code": "sla_tier_25"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_window_exactly_30_days",
+      "trap": "ticket dated 30 Nov: exactly 30 days after 31 Oct, so the October request is still in time"
+    }
+  },
+  {
+    "externalId": "case-100-very-hard",
+    "input": {
+      "today": "2026-12-01",
+      "account_id": "acct_101",
+      "from": "mei@copperleaffinance100.com",
+      "subject": "Downtime compensation",
+      "body": "We lost a lot of time to your outages in October 2026 (2026-10). Requesting a service credit."
+    },
+    "expected": {
+      "intent": "sla_credit",
+      "action": "deny",
+      "amount_cents": 0,
+      "escalate_to": null,
+      "invoice_id": null,
+      "reason_code": "sla_window_expired"
+    },
+    "metadata": {
+      "difficulty": "very_hard",
+      "scenario": "vh3_window_31_days",
+      "trap": "ticket dated 1 Dec: 31 days after 31 Oct, so the October request is too late"
+    }
+  }
+]

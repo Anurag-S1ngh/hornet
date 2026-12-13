@@ -5,6 +5,7 @@ import {
   getAgent,
   listAgents,
   listAgentVersions,
+  testAgentEndpoint,
   updateAgent,
 } from "../../modules/agents/agents.service";
 import {
@@ -17,6 +18,8 @@ import {
   createAgentInput,
   createAgentVersionInput,
   projectAgentsInput,
+  testAgentEndpointInput,
+  testAgentEndpointOutput,
   updateAgentInput,
 } from "../../modules/agents/agents.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
@@ -29,10 +32,10 @@ import { router } from "../init";
 import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const agentsRouter = router({
-  create: protectedProcedure
+  create: projectProcedure
     .input(createAgentInput)
     .output(agentOutput)
-    .mutation(({ ctx, input }) => createAgent(ctx, ctx.user.id, input)),
+    .mutation(({ ctx, input }) => createAgent(ctx, ctx.actorId, input)),
   list: projectProcedure
     .input(projectAgentsInput)
     .output(agentListOutput)
@@ -53,6 +56,10 @@ export const agentsRouter = router({
     .input(createAgentVersionInput)
     .output(agentVersionOutput)
     .mutation(({ ctx, input }) => createAgentVersion(ctx, ctx.actorId, input)),
+  testEndpoint: projectProcedure
+    .input(testAgentEndpointInput)
+    .output(testAgentEndpointOutput)
+    .mutation(({ ctx, input }) => testAgentEndpoint(ctx, ctx.actorId, input)),
   listVersions: projectProcedure
     .input(agentVersionsInput)
     .output(agentVersionListOutput)

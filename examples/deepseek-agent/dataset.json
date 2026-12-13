@@ -1,0 +1,116 @@
+[
+  {
+    "externalId": "ticket-001",
+    "input": {
+      "subject": "Charged twice this month",
+      "body": "My card shows two charges of $49 for the Pro plan on the 3rd. Please refund the duplicate."
+    },
+    "expected": "billing",
+    "metadata": { "difficulty": "easy" }
+  },
+  {
+    "externalId": "ticket-002",
+    "input": {
+      "subject": "Export button does nothing",
+      "body": "When I click Export CSV on the reports page nothing downloads and the console shows a 500 error."
+    },
+    "expected": "bug",
+    "metadata": { "difficulty": "easy" }
+  },
+  {
+    "externalId": "ticket-003",
+    "input": {
+      "subject": "Dark mode please",
+      "body": "Would love a dark theme for the dashboard, my eyes hurt at night."
+    },
+    "expected": "feature_request",
+    "metadata": { "difficulty": "easy" }
+  },
+  {
+    "externalId": "ticket-004",
+    "input": {
+      "subject": "Locked out",
+      "body": "I lost my phone and can't get past two-factor authentication. How do I get back into my account?"
+    },
+    "expected": "account_access",
+    "metadata": { "difficulty": "easy" }
+  },
+  {
+    "externalId": "ticket-005",
+    "input": {
+      "subject": "Partnership",
+      "body": "We run a developer newsletter with 40k readers and would like to discuss a sponsorship."
+    },
+    "expected": "other",
+    "metadata": { "difficulty": "easy" }
+  },
+  {
+    "externalId": "ticket-006",
+    "input": {
+      "subject": "Invoice needs our VAT number",
+      "body": "Can you reissue last month's invoice with our company VAT ID? Our accountant needs it."
+    },
+    "expected": "billing",
+    "metadata": { "difficulty": "medium" }
+  },
+  {
+    "externalId": "ticket-007",
+    "input": {
+      "subject": "Reset link expired instantly",
+      "body": "Every password reset email I get says the link has expired, even when I click it right away."
+    },
+    "expected": "account_access",
+    "metadata": {
+      "difficulty": "hard",
+      "note": "sounds like a bug, but the customer's problem is getting in"
+    }
+  },
+  {
+    "externalId": "ticket-008",
+    "input": {
+      "subject": "Graph shows wrong totals",
+      "body": "The weekly chart adds up to 1,240 but the table underneath says 1,204. One of them is wrong."
+    },
+    "expected": "bug",
+    "metadata": { "difficulty": "medium" }
+  },
+  {
+    "externalId": "ticket-009",
+    "input": {
+      "subject": "Slack integration?",
+      "body": "Is there any way to get alerts in Slack? If not, could you add it? Happy to pay more for it."
+    },
+    "expected": "feature_request",
+    "metadata": {
+      "difficulty": "hard",
+      "note": "mentions paying, but it's a request for new functionality"
+    }
+  },
+  {
+    "externalId": "ticket-010",
+    "input": {
+      "subject": "Just wanted to say thanks",
+      "body": "Your support team fixed my issue in ten minutes last week. Great product!"
+    },
+    "expected": "other",
+    "metadata": { "difficulty": "medium" }
+  },
+  {
+    "externalId": "ticket-011",
+    "input": {
+      "subject": "Downgrade before renewal",
+      "body": "Our annual plan renews next week. How do we switch to the monthly Starter plan so we aren't charged $588?"
+    },
+    "expected": "billing",
+    "metadata": { "difficulty": "medium" }
+  },
+  {
+    "externalId": "ticket-012",
+    "input": {
+      "subject": "SSO login loops",
+      "body": "Since yesterday, signing in with Google SSO sends me back to the login page in a loop. Teammates have the same problem."
+    },
+    "expected": "account_access",
+    "metadata": { "difficulty": "hard", "note": "a broken login flow; the main problem is access" }
+  }
+]

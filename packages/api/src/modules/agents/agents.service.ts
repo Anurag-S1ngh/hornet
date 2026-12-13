@@ -3,9 +3,15 @@ import { desc, eq, max } from "drizzle-orm";
 import { agentsTable, agentVersionsTable } from "@hornet/db/schema";
 import { isForeignKeyViolation, isUniqueViolation } from "../../lib/db-errors";
 import { requireProjectRole } from "../../lib/project-access";
+import { type AgentError, callAgent } from "../execution/agent-client";
 import type { WorkspaceRole } from "../../lib/workspace-access";
 import type { Context } from "../../trpc/context";
-import type { CreateAgentInput, CreateAgentVersionInput, UpdateAgentInput } from "./agents.schema";
+import type {
+  CreateAgentInput,
+  CreateAgentVersionInput,
+  TestAgentEndpointInput,
+  UpdateAgentInput,
+} from "./agents.schema";
 
 const agentColumns = {
   id: agentsTable.id,
@@ -232,4 +238,52 @@ export async function listAgentVersions(ctx: Context, userId: string, agentId: s
     .orderBy(desc(agentVersionsTable.version));
 
   return versions.map(toVersionOutput);
+}
+
+const TEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Sends one sample request to an agent endpoint before a version is saved, through the same client
+ * real runs use (private-host checks, timeout, 5 MB cap, `output` required).
+ */
+export async function testAgentEndpoint(
+  ctx: Context,
+  userId: string,
+  input: TestAgentEndpointInput,
+) {
+  await requireAgentRole(ctx, userId, input.agentId, ["owner", "admin"]);
+  const started = performance.now();
+  const latency = () => Math.round(performance.now() - started);
+  try {
+    const { output } = await callAgent(
+      input.config,
+      {
+        taskId: `test-${crypto.randomUUID()}`,
+        attempt: 1,
+        input: input.input ?? { message: "Hello from Hornet. This is a connection test." },
+        expected: null,
+      },
+      TEST_TIMEOUT_MS,
+    );
+    const text = typeof output === "string" ? output : JSON.stringify(output);
+    return {
+      ok: true,
+      latencyMs: latency(),
+      status: 200,
+      errorKind: null,
+      message: "The agent answered with an output field",
+      outputPreview:
+        text === undefined ? null : text.length > 600 ? `${text.slice(0, 600)}…` : text,
+    };
+  } catch (error) {
+    const failure = error as Partial<AgentError> & { message?: string };
+    return {
+      ok: false,
+      latencyMs: latency(),
+      status: typeof failure.status === "number" ? failure.status : null,
+      errorKind: failure.kind ?? "network",
+      message: failure.message ?? "The request failed",
+      outputPreview: null,
+    };
+  }
 }
