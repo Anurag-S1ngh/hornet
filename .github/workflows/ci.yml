@@ -128,13 +128,14 @@ jobs:
         working-directory: packages/db
         run: bunx drizzle-kit migrate
 
-      - name: Install Chromium
-        working-directory: apps/web
-        run: bunx playwright install --with-deps chromium
-
+      # Uses the Google Chrome that GitHub's Ubuntu runners already have, instead of
+      # `playwright install --with-deps`, whose apt-get step fails whenever one of the runner's
+      # extra package repositories breaks (as on 13 Dec 2026).
       - name: Browser tests
         working-directory: apps/web
         run: bun run test:e2e
+        env:
+          PW_CHANNEL: chrome
 
       - name: Upload report on failure
         if: failure()

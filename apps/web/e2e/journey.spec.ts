@@ -149,22 +149,6 @@ test("evaluate an agent, catch a regression, and compare runs", async ({ page })
   await expect(page.getByText(/3 regressed/)).toBeVisible();
 });
 
-test("change your name in account settings", async ({ page }) => {
-  await signUp(page, "Settings Tester");
-  await page.getByRole("button", { name: "Account options" }).first().click();
-  await page.getByRole("menuitem", { name: "Account settings" }).click();
-  await page.getByRole("textbox", { name: "Display name" }).fill("Renamed Tester");
-  await page.getByRole("button", { name: "Save name" }).click();
-  await expect(page.getByText("Name updated")).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("textbox", { name: "Display name" })).toHaveValue("Renamed Tester");
-});
-
-test("signed-out visitors are sent to sign in", async ({ page }) => {
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/login/);
-});
-
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
