@@ -1,16 +1,23 @@
-import { createApiKey, listApiKeys, revokeApiKey } from "../../modules/api-keys/api-keys.service";
+import {
+  createApiKey,
+  listApiKeys,
+  revokeApiKey,
+  whoami,
+} from "../../modules/api-keys/api-keys.service";
 import {
   apiKeyIdInput,
   apiKeyListOutput,
   createdApiKeyOutput,
   createApiKeyInput,
   projectApiKeysInput,
+  whoamiOutput,
 } from "../../modules/api-keys/api-keys.schema";
 import { deleteOutput } from "../../modules/workspaces/workspaces.schema";
 import { router } from "../init";
-import { protectedProcedure } from "../middleware/auth";
+import { projectProcedure, protectedProcedure } from "../middleware/auth";
 
 export const apiKeysRouter = router({
+  whoami: projectProcedure.output(whoamiOutput).query(({ ctx }) => whoami(ctx)),
   create: protectedProcedure
     .input(createApiKeyInput)
     .output(createdApiKeyOutput)

@@ -25,12 +25,16 @@ export const protectedProcedure = t.procedure.use(isAuthed);
  * services use for access checks; with a key, project-access enforces the key's project.
  * Only use this where the service authorizes through requireProjectRole.
  */
-export const projectProcedure = t.procedure.use(({ ctx, next }) => {
+export const projectProcedure = t.procedure.meta({ apiKey: true }).use(({ ctx, next, type }) => {
   if (ctx.user) {
     return next({ ctx: { ...ctx, actorId: ctx.user.id } });
   }
 
   if (ctx.apiKey) {
+    // read-only keys may only query; services also check roles, this covers any future mutation
+    if (ctx.apiKey.access === "read" && type !== "query") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "This API key is read-only" });
+    }
     return next({ ctx: { ...ctx, actorId: `api-key:${ctx.apiKey.id}` } });
   }
 

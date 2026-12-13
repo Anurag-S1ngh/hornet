@@ -137,6 +137,135 @@ describe.skipIf(!DATABASE_URL)("project API keys", () => {
     expect(row.created_by).toBeNull();
   });
 
+  test("a key can tell which project it belongs to", async () => {
+    const api = await keyCaller();
+    expect(await api.apiKeys.whoami()).toMatchObject({
+      keyId,
+      keyName: "CI",
+      project: { id: project.id, name: "keyed" },
+    });
+  });
+
+  test("a key sets a project up from scratch: agent, dataset, evaluator", async () => {
+    const api = await keyCaller();
+
+    const agent = await api.agents.create({ projectId: project.id, name: "Built by CI" });
+    const agentVersion = await api.agents.createVersion({
+      agentId: agent.id,
+      config: { endpoint: "https://agents.example.com/new" },
+    });
+    const dataset = await api.datasets.create({ projectId: project.id, name: "From CI" });
+    const datasetVersion = await api.datasets.createVersion({
+      datasetId: dataset.id,
+      items: [{ externalId: "c1", input: "hi", expected: "hello" }],
+    });
+    const kinds = await api.evaluatorKinds.list();
+    expect(kinds.map((k) => k.id)).toContain("exact_match");
+    const evaluator = await api.evaluators.create({ projectId: project.id, name: "Match" });
+    const evaluatorVersion = await api.evaluators.createVersion({
+      evaluatorId: evaluator.id,
+      kind: "exact_match",
+      config: {},
+    });
+    const tried = await api.evaluators.tryVersion({
+      evaluatorId: evaluator.id,
+      kind: "exact_match",
+      config: {},
+      sample: { input: "hi", expected: "hello", output: "hello" },
+    });
+    expect(tried).toMatchObject({ status: "succeeded", score: 1 });
+
+    const experiment = await api.experiments.create({
+      projectId: project.id,
+      name: "scratch run",
+      datasetVersionId: datasetVersion.id,
+      agentVersionId: agentVersion.id,
+      evaluators: [{ evaluatorVersionId: evaluatorVersion.id, threshold: 1 }],
+    });
+    expect(experiment.status).toBe("draft");
+
+    // still no deleting
+    await expect(api.evaluators.delete({ id: evaluator.id })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+
+  test("a key can't create things in another project", async () => {
+    const api = await keyCaller();
+    await expect(
+      api.agents.create({ projectId: otherProject.id, name: "sneaky" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      api.datasets.create({ projectId: otherProject.id, name: "sneaky" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  test("read-only keys can read but not change anything", async () => {
+    const owner = createCaller({
+      db,
+      user: { id: userId, email: "key@example.com", name: "Key Owner" },
+      cookies: noCookies,
+    });
+    const readKey = await owner.apiKeys.create({
+      projectId: project.id,
+      name: "Dashboards",
+      access: "read",
+    });
+    const api = await keyCaller(`Bearer ${readKey.key}`);
+
+    expect((await api.apiKeys.whoami()).access).toBe("read");
+    expect(Array.isArray(await api.experiments.list({ projectId: project.id }))).toBe(true);
+    await expect(
+      api.agents.createVersion({
+        agentId: project.agentId,
+        config: { endpoint: "https://x.example/v9" },
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "This API key is read-only" });
+    await expect(api.agents.create({ projectId: project.id, name: "nope" })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  test("expired keys stop working; keys record when they were last used", async () => {
+    const owner = createCaller({
+      db,
+      user: { id: userId, email: "key@example.com", name: "Key Owner" },
+      cookies: noCookies,
+    });
+    const shortLived = await owner.apiKeys.create({
+      projectId: project.id,
+      name: "Temp",
+      expiresInDays: 7,
+    });
+    expect(Date.parse(shortLived.expiresAt!) - Date.now()).toBeGreaterThan(6.9 * 24 * 3600 * 1000);
+    expect(shortLived.lastUsedAt).toBeNull();
+
+    // first use stamps last_used_at; a second use within a minute doesn't write again
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    expect(await authenticateApiKey(db, `Bearer ${shortLived.key}`, t0)).toMatchObject({
+      access: "write",
+    });
+    await authenticateApiKey(db, `Bearer ${shortLived.key}`, new Date(t0.getTime() + 30_000));
+    let listed = (await owner.apiKeys.list({ projectId: project.id })).find(
+      (k) => k.id === shortLived.id,
+    );
+    expect(listed?.lastUsedAt).toBe(t0.toISOString());
+    await authenticateApiKey(db, `Bearer ${shortLived.key}`, new Date(t0.getTime() + 61_000));
+    listed = (await owner.apiKeys.list({ projectId: project.id })).find(
+      (k) => k.id === shortLived.id,
+    );
+    expect(listed?.lastUsedAt).toBe(new Date(t0.getTime() + 61_000).toISOString());
+
+    await db.execute(
+      sql`update api_keys set expires_at = now() - interval '1 second' where id = ${shortLived.id}`,
+    );
+    expect(await authenticateApiKey(db, `Bearer ${shortLived.key}`)).toBeNull();
+    const api = await keyCaller(`Bearer ${shortLived.key}`);
+    await expect(api.experiments.list({ projectId: project.id })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
+
   test("a key cannot see or touch another project", async () => {
     const api = await keyCaller();
 

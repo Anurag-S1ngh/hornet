@@ -12,6 +12,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { useProject } from "@/components/project-context";
 import { EmptyState, ListSkeleton, QueryError, SectionHeading } from "@/components/ui-states";
 import { useTRPC } from "@/utils/trpc";
+import { formatDate, formatRelative } from "@/lib/format";
 
 const API_URL = (process.env.NEXT_PUBLIC_SERVER_URL ?? "").replace(/\/$/, "");
 
@@ -44,6 +45,8 @@ export default function ApiKeysPage() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
+  const [access, setAccess] = useState<"write" | "read">("write");
+  const [expiry, setExpiry] = useState("90");
   const [created, setCreated] = useState<{ name: string; key: string } | null>(null);
 
   const keys = useQuery(trpc.apiKeys.list.queryOptions({ projectId: project.id }));
@@ -60,7 +63,12 @@ export default function ApiKeysPage() {
   function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     createKey.mutate(
-      { projectId: project.id, name: name.trim() },
+      {
+        projectId: project.id,
+        name: name.trim(),
+        access,
+        ...(expiry === "never" ? {} : { expiresInDays: Number(expiry) }),
+      },
       {
         onSuccess: (key) => {
           setCreated({ name: key.name, key: key.key });
@@ -96,7 +104,7 @@ export default function ApiKeysPage() {
       <SectionHeading
         id="api-keys-title"
         title="API keys"
-        description="Let CI push agent and dataset versions, run experiments, and read results for this project. A key can’t see other projects or manage the workspace."
+        description="Let CI, scripts and AI agents work with this project: create agents, datasets and evaluators, push versions, run experiments and read results. A key can’t delete anything, see other projects or manage the workspace."
         count={keys.data ? list.length : undefined}
         action={
           canWrite ? (
@@ -146,7 +154,7 @@ export default function ApiKeysPage() {
         <form
           id="api-key-form"
           onSubmit={handleCreate}
-          className="form-panel grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-end"
+          className="form-panel grid gap-5 p-5 sm:p-6 lg:grid-cols-[1fr_12rem_10rem_auto] lg:items-end"
         >
           <div className="space-y-2">
             <Label htmlFor="api-key-name">Name</Label>
@@ -160,9 +168,40 @@ export default function ApiKeysPage() {
               required
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="api-key-access">Access</Label>
+            <select
+              id="api-key-access"
+              value={access}
+              onChange={(event) => setAccess(event.target.value as "write" | "read")}
+              className="field-select"
+            >
+              <option value="write">Read and run</option>
+              <option value="read">Read only</option>
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="api-key-expiry">Expires</Label>
+            <select
+              id="api-key-expiry"
+              value={expiry}
+              onChange={(event) => setExpiry(event.target.value)}
+              className="field-select"
+            >
+              <option value="30">In 30 days</option>
+              <option value="90">In 90 days</option>
+              <option value="365">In 1 year</option>
+              <option value="never">Never</option>
+            </select>
+          </div>
           <Button type="submit" disabled={createKey.isPending}>
             {createKey.isPending ? "Creating…" : "Create key"}
           </Button>
+          <p className="text-xs text-muted-foreground lg:col-span-4">
+            {access === "read"
+              ? "Read-only keys can list and read experiments, results and comparisons, but can’t create or run anything. Good for dashboards and reporting."
+              : "Can create agents, datasets and evaluators, push versions, and start, cancel and compare experiments. Still can’t delete anything."}
+          </p>
         </form>
       ) : null}
 
@@ -189,33 +228,49 @@ export default function ApiKeysPage() {
           }
         />
       ) : (
-        <ul className="divide-y divide-foreground/8 rounded-lg border border-foreground/8 bg-card">
-          {list.map((key) => (
-            <li
-              key={key.id}
-              className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{key.name}</p>
-                <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                  {key.keyPrefix}… · created{" "}
-                  {new Date(key.createdAt).toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </p>
-              </div>
-              {canWrite ? (
-                <ConfirmDelete
-                  name={key.name}
-                  label="Revoke"
-                  onConfirm={() => handleRevoke(key.id)}
-                  pending={revokeKey.isPending}
-                />
-              ) : null}
-            </li>
-          ))}
+        <ul className="divide-y divide-foreground/8 surface-panel">
+          {list.map((key) => {
+            const expired = key.expiresAt !== null && Date.parse(key.expiresAt) <= Date.now();
+            return (
+              <li
+                key={key.id}
+                className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${expired ? "opacity-60" : ""}`}
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-medium">{key.name}</p>
+                    <span className="rounded-sm bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
+                      {key.access === "read" ? "Read only" : "Read and run"}
+                    </span>
+                    {expired ? (
+                      <span className="rounded-sm bg-red-500/10 px-1.5 py-0.5 text-[0.6875rem] text-red-300">
+                        Expired
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="font-mono">{key.keyPrefix}…</span> · created{" "}
+                    {formatDate(key.createdAt)} ·{" "}
+                    {key.expiresAt === null
+                      ? "never expires"
+                      : expired
+                        ? `expired ${formatDate(key.expiresAt)}`
+                        : `expires ${formatDate(key.expiresAt)}`}{" "}
+                    ·{" "}
+                    {key.lastUsedAt ? `last used ${formatRelative(key.lastUsedAt)}` : "never used"}
+                  </p>
+                </div>
+                {canWrite ? (
+                  <ConfirmDelete
+                    name={key.name}
+                    label="Revoke"
+                    onConfirm={() => handleRevoke(key.id)}
+                    pending={revokeKey.isPending}
+                  />
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -225,8 +280,11 @@ export default function ApiKeysPage() {
           <CopyButton value={example} label="Copy example" />
         </div>
         <p className="text-sm leading-6 text-muted-foreground">
-          Send the key as a bearer token to the tRPC API. Keys work for running and reading
-          experiments, comparing runs, and pushing agent or dataset versions in this project.
+          Send the key as a bearer token. <code className="font-mono text-xs">docs/api.md</code>{" "}
+          lists every call a key can make. Or skip raw HTTP: the{" "}
+          <code className="font-mono text-xs">ci/hornet.mjs</code> CLI works from any script or CI
+          job, and the <code className="font-mono text-xs">apps/mcp</code> server lets AI agents
+          like Claude Code, Cursor or OpenCode use this project directly.
         </p>
         <pre className="overflow-x-auto rounded-md border border-foreground/10 bg-background p-3 font-mono text-xs leading-5">
           {example}

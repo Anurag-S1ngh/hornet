@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
-import { apiKeysTable } from "@hornet/db/schema";
+import { apiKeysTable, projectsTable } from "@hornet/db/schema";
 import { requireProjectRole } from "../../lib/project-access";
 import type { Context } from "../../trpc/context";
 import type { CreateApiKeyInput } from "./api-keys.schema";
@@ -11,11 +11,22 @@ const apiKeyColumns = {
   projectId: apiKeysTable.projectId,
   name: apiKeysTable.name,
   keyPrefix: apiKeysTable.keyPrefix,
+  access: apiKeysTable.access,
+  expiresAt: apiKeysTable.expiresAt,
+  lastUsedAt: apiKeysTable.lastUsedAt,
   createdAt: apiKeysTable.createdAt,
 };
 
-function toApiKeyOutput<T extends { createdAt: Date }>(apiKey: T) {
-  return { ...apiKey, createdAt: apiKey.createdAt.toISOString() };
+function toApiKeyOutput<
+  T extends { createdAt: Date; expiresAt: Date | null; lastUsedAt: Date | null; access: string },
+>(apiKey: T) {
+  return {
+    ...apiKey,
+    access: apiKey.access === "read" ? ("read" as const) : ("write" as const),
+    expiresAt: apiKey.expiresAt?.toISOString() ?? null,
+    lastUsedAt: apiKey.lastUsedAt?.toISOString() ?? null,
+    createdAt: apiKey.createdAt.toISOString(),
+  };
 }
 
 function generateApiKey() {
@@ -40,6 +51,10 @@ export async function createApiKey(ctx: Context, userId: string, input: CreateAp
       name: input.name,
       keyPrefix,
       keyHash,
+      access: input.access,
+      expiresAt: input.expiresInDays
+        ? new Date(Date.now() + input.expiresInDays * 24 * 60 * 60 * 1000)
+        : null,
     })
     .returning(apiKeyColumns);
 
@@ -81,4 +96,38 @@ export async function revokeApiKey(ctx: Context, userId: string, apiKeyId: strin
   await ctx.db.delete(apiKeysTable).where(eq(apiKeysTable.id, apiKeyId));
 
   return { success: true as const };
+}
+
+/** For API-key callers only: which key this is and which project it can act on. */
+export async function whoami(ctx: Context) {
+  if (!ctx.apiKey) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "whoami is for API keys; signed-in users can list their workspaces instead",
+    });
+  }
+  const [row] = await ctx.db
+    .select({
+      keyId: apiKeysTable.id,
+      keyName: apiKeysTable.name,
+      keyPrefix: apiKeysTable.keyPrefix,
+      access: apiKeysTable.access,
+      expiresAt: apiKeysTable.expiresAt,
+      projectId: projectsTable.id,
+      projectName: projectsTable.name,
+      projectDescription: projectsTable.description,
+    })
+    .from(apiKeysTable)
+    .innerJoin(projectsTable, eq(projectsTable.id, apiKeysTable.projectId))
+    .where(eq(apiKeysTable.id, ctx.apiKey.id))
+    .limit(1);
+  if (!row) throw new TRPCError({ code: "UNAUTHORIZED", message: "API key not found" });
+  return {
+    keyId: row.keyId,
+    keyName: row.keyName,
+    keyPrefix: row.keyPrefix,
+    access: row.access === "read" ? ("read" as const) : ("write" as const),
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    project: { id: row.projectId, name: row.projectName, description: row.projectDescription },
+  };
 }

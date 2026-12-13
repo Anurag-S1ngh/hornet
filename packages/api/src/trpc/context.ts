@@ -11,7 +11,7 @@ export type CookieOptions = {
 };
 
 /** Set when the request authenticated with a project API key instead of a user session. */
-export type ApiKeyPrincipal = { id: string; projectId: string };
+export type ApiKeyPrincipal = { id: string; projectId: string; access?: "read" | "write" };
 
 export type Context = {
   db: Database;

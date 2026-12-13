@@ -27,6 +27,9 @@ export async function requireProjectRole(
     if (ctx.apiKey.projectId !== project.id) {
       throw new TRPCError({ code: "NOT_FOUND", message: "Project not found" });
     }
+    if (roles && ctx.apiKey.access === "read") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "This API key is read-only" });
+    }
     if (roles && !roles.includes(API_KEY_ROLE)) {
       throw new TRPCError({
         code: "FORBIDDEN",

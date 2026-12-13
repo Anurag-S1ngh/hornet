@@ -1,4 +1,5 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 import { usersTable } from "./auth";
 import { workspacesTable } from "./workspaces";
@@ -33,10 +34,17 @@ export const apiKeysTable = pgTable(
     name: text("name").notNull(),
     keyPrefix: text("key_prefix").notNull(),
     keyHash: text("key_hash").notNull(),
+    /** "write" keys can create and run things; "read" keys can only read */
+    access: text("access").notNull().default("write"),
+    /** null = never expires */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    /** updated at most once a minute per key */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("api_keys_key_hash_unique").on(table.keyHash),
     index("api_keys_project_idx").on(table.projectId),
+    check("api_keys_access_check", sql`${table.access} in ('read', 'write')`),
   ],
 );

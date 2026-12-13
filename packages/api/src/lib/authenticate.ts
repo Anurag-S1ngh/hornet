@@ -46,14 +46,19 @@ export async function authenticate(
 
 const API_KEY_PATTERN = /^Bearer\s+(hrnt_[A-Za-z0-9_-]{20,})\s*$/;
 
+const LAST_USED_RESOLUTION_MS = 60_000;
+
 /**
  * Resolves a project API key from an `Authorization: Bearer hrnt_...` header. Keys are stored as
- * SHA-256 hashes, so the lookup is by hash. Returns null for a missing, malformed, or revoked key.
+ * SHA-256 hashes, so the lookup is by hash. Returns null for a missing, malformed, revoked or
+ * expired key. Records when the key was last used, at most once a minute so busy keys don't write
+ * on every request.
  */
 export async function authenticateApiKey(
   db: Database,
   authorization: string | undefined,
-): Promise<{ id: string; projectId: string } | null> {
+  now = new Date(),
+): Promise<{ id: string; projectId: string; access: "read" | "write" } | null> {
   const key = authorization?.match(API_KEY_PATTERN)?.[1];
   if (!key) {
     return null;
@@ -61,10 +66,31 @@ export async function authenticateApiKey(
 
   const keyHash = createHash("sha256").update(key).digest("hex");
   const [apiKey] = await db
-    .select({ id: apiKeysTable.id, projectId: apiKeysTable.projectId })
+    .select({
+      id: apiKeysTable.id,
+      projectId: apiKeysTable.projectId,
+      access: apiKeysTable.access,
+      expiresAt: apiKeysTable.expiresAt,
+      lastUsedAt: apiKeysTable.lastUsedAt,
+    })
     .from(apiKeysTable)
     .where(eq(apiKeysTable.keyHash, keyHash))
     .limit(1);
 
-  return apiKey ?? null;
+  if (!apiKey || (apiKey.expiresAt && apiKey.expiresAt <= now)) {
+    return null;
+  }
+
+  if (
+    !apiKey.lastUsedAt ||
+    now.getTime() - apiKey.lastUsedAt.getTime() >= LAST_USED_RESOLUTION_MS
+  ) {
+    await db.update(apiKeysTable).set({ lastUsedAt: now }).where(eq(apiKeysTable.id, apiKey.id));
+  }
+
+  return {
+    id: apiKey.id,
+    projectId: apiKey.projectId,
+    access: apiKey.access === "read" ? "read" : "write",
+  };
 }
