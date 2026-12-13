@@ -49,9 +49,77 @@ Sign up, create a workspace and project, add a dataset version, an agent version
 
 Hornet sends each test case as `POST <endpoint>` with JSON `{ taskId, input, expected }` and an `idempotency-key` header that is stable across retries. Reply with `200` and `{ "output": <anything>, "usage"?: { "total_tokens"?: number, "costUsd"?: number } }`. 5xx responses, timeouts, and network errors are retried with backoff up to the experiment's `maxRetries`; 4xx responses, redirects, non-JSON bodies, and responses over 5 MB fail the task immediately.
 
-## Running evaluations from CI
+## Automating Hornet: API keys, CLI, MCP
 
-Create a key on the project's **API keys** tab. A key acts only on its own project: it can push agent and dataset versions, run, cancel, and read experiments, and compare runs. It cannot delete anything, manage members or keys, or see workspaces. Send it as `Authorization: Bearer hrnt_...`.
+Create a key on the project's **API keys** tab. A key acts only on its own project. A **read and run** key can create agents, datasets and evaluators, push new versions of each, run, cancel and read experiments, and compare runs; a **read-only** key can only read (good for dashboards and reports). No key can delete anything, manage members or keys, or see other projects. Keys can expire after 30 days, 90 days or a year (or never), and the tab shows when each was last used. Send a key as `Authorization: Bearer hrnt_...`; `apiKeys.whoami` tells a script which project it belongs to and what it may do.
+
+Five ways in, from most to least hands-on:
+
+- **HTTP**: [`docs/api.md`](docs/api.md) lists every operation a key can call, with its input and `curl` examples. It is generated from the router (`bun run api:docs` in `packages/api`), and a test fails if it goes stale.
+- **CLI**: `ci/hornet.mjs` is a dependency-free command line (Node 18+ or Bun) you can copy into any repo. Add `--json` for machine-readable output.
+
+  ```bash
+  export HORNET_API_URL=https://api.example.com HORNET_API_KEY=hrnt_...
+  node ci/hornet.mjs overview                                   # ids of every dataset, agent, evaluator
+  node ci/hornet.mjs push-dataset cases.csv --dataset <id>      # .json, .jsonl or .csv; merges by externalId
+  node ci/hornet.mjs push-agent --agent <id> --endpoint https://my-agent.dev/run
+  node ci/hornet.mjs rerun <baseline-experiment-id> --agent-version <new-id> --wait
+  node ci/hornet.mjs compare <baseline-id> <candidate-id>       # exits 1 on a regression
+  ```
+
+  `node ci/hornet.mjs --help` lists every command (also `create-agent`, `create-dataset`, `create-evaluator`, `run`, `wait`, `results`, `experiments`).
+
+- **MCP server for AI agents**: `apps/mcp` exposes the project as tools (`project_overview`, `push_agent_version`, `push_dataset_version`, `run_experiment`, `rerun_experiment`, `get_results`, `compare_experiments`, and more) so Claude Code, Cursor, Claude Desktop or any MCP client can set up and run evaluations by itself. It needs Bun.
+
+  ```bash
+  # Claude Code
+  claude mcp add hornet -e HORNET_API_URL=http://localhost:3000 -e HORNET_API_KEY=hrnt_... \
+    -- bun run /path/to/hornet/apps/mcp/src/index.ts
+  ```
+
+  **OpenCode** needs no setup command: the repo's `opencode.jsonc` already registers the server as `hornet`. Copy `apps/mcp/.env.example` to `apps/mcp/.env` and fill in the URL and key (or export `HORNET_API_URL` and `HORNET_API_KEY`), then check it with `opencode mcp list` or `/mcps`. To use it from other projects too, add it globally:
+
+  ```bash
+  opencode mcp add hornet --global --env HORNET_API_URL=http://localhost:3000 --env HORNET_API_KEY=hrnt_... \
+    -- bun run /path/to/hornet/apps/mcp/src/index.ts
+  ```
+
+  For clients configured with JSON (Cursor, Claude Desktop):
+
+  ```json
+  {
+    "mcpServers": {
+      "hornet": {
+        "command": "bun",
+        "args": ["run", "/path/to/hornet/apps/mcp/src/index.ts"],
+        "env": { "HORNET_API_URL": "http://localhost:3000", "HORNET_API_KEY": "hrnt_..." }
+      }
+    }
+  }
+  ```
+
+- **Remote MCP**: the API itself serves the same tools at `<API_URL>/mcp` (Streamable HTTP, stateless), so nothing has to run on the agent's machine. Authenticate with a key in the `Authorization` header; a read-only key gets the read tools' answers and a clear error from the rest. In OpenCode:
+
+  ```jsonc
+  {
+    "mcp": {
+      "servers": {
+        "hornet": {
+          "type": "remote",
+          "url": "https://api.example.com/mcp",
+          "oauth": false,
+          "headers": { "Authorization": "Bearer {env:HORNET_API_KEY}" },
+        },
+      },
+    },
+  }
+  ```
+
+  Claude Code: `claude mcp add --transport http hornet https://api.example.com/mcp --header "Authorization: Bearer hrnt_..."`.
+
+- **CI gate**: `ci/hornet-eval.mjs`, below.
+
+## Running evaluations from CI
 
 `ci/hornet-eval.mjs` is a dependency-free script (Node 18+ or Bun) for pull requests. Given a completed baseline experiment, it creates a new agent version from a config file, runs an identical experiment against it, waits, compares, prints a summary (also to the GitHub job summary), and exits `1` on a regression:
 

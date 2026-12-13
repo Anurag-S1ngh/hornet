@@ -1,0 +1,34 @@
+{
+  "name": "@hornet/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server that lets AI agents use a Hornet project through its API key",
+  "bin": {
+    "hornet-mcp": "./src/index.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/tools.ts",
+    "./http": "./src/http.ts",
+    "./caller-client": "./src/caller-client.ts",
+    "./client": "./src/client.ts"
+  },
+  "scripts": {
+    "start": "bun run src/index.ts",
+    "check-types": "tsc --noEmit",
+    "test": "_VARLOCK_ALLOW_EMPTY_CONFIG=1 bun test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hornet/api": "workspace:*",
+    "@hornet/config": "workspace:*",
+    "@hornet/db": "workspace:*",
+    "@trpc/server": "catalog:",
+    "@types/bun": "catalog:",
+    "drizzle-orm": "1.0.0-rc.5",
+    "typescript": "catalog:"
+  }
+}

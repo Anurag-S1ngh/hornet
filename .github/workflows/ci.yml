@@ -69,6 +69,14 @@ jobs:
         working-directory: packages/api
         run: bun test
 
+      - name: MCP server tests
+        working-directory: apps/mcp
+        run: bun run test
+
+      - name: Web unit tests
+        working-directory: apps/web
+        run: bun run test
+
       - name: Build
         run: bunx turbo run build
         env:

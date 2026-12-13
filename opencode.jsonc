@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      // Hornet's own MCP server (apps/mcp): lets the agent push agent and dataset versions, run
+      // experiments, read results and compare runs in one project. It reads HORNET_API_URL and
+      // HORNET_API_KEY from your shell or from apps/mcp/.env (git-ignored); see apps/mcp/.env.example.
+      "hornet": {
+        "type": "local",
+        "command": ["bun", "run", "src/index.ts"],
+        "cwd": "apps/mcp",
+        // the SDK speaks protocol revisions up to 2025-11-25; skip the newer-revision probe
+        "protocol": "legacy",
+      },
+    },
+  },
+}
